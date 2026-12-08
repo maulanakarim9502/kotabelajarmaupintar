@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { GraduationCap, Lock, LogOut, User } from 'lucide-react';
+import { GraduationCap, Lock, LogOut, User, Maximize, Minimize } from 'lucide-react';
 import type { AuthUser } from '../types';
 import {
   clearFailedAttempts,
@@ -31,6 +31,23 @@ export default function RolePicker({
   const [errMsg, setErrMsg] = useState<string | null>(null);
   const [checking, setChecking] = useState(false);
   const [lockSec, setLockSec] = useState(() => getLockRemainingSeconds('webGuru'));
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const handler = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', handler);
+    return () => document.removeEventListener('fullscreenchange', handler);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+  };
 
   useEffect(() => {
     if (lockSec <= 0) return;
@@ -90,14 +107,25 @@ export default function RolePicker({
               </div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="voxel-btn px-3 py-1.5 bg-[#334137] text-xs text-white font-bold flex items-center gap-1.5"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            Keluar
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="voxel-btn px-3 py-1.5 bg-[#2c3830] text-xs text-white font-bold flex items-center gap-1.5"
+              title={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
+            >
+              {isFullscreen ? <Minimize className="w-3.5 h-3.5" /> : <Maximize className="w-3.5 h-3.5" />}
+              <span className="hidden sm:inline">{isFullscreen ? 'Keluar' : 'Layar Penuh'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="voxel-btn px-3 py-1.5 bg-[#334137] text-xs text-white font-bold flex items-center gap-1.5"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              Keluar
+            </button>
+          </div>
         </div>
 
         <div className="text-center space-y-1">

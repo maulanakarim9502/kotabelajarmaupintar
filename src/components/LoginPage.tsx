@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ShieldCheck, AlertCircle, LogIn } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { ShieldCheck, AlertCircle, LogIn, Maximize, Minimize } from 'lucide-react';
 import { gameAudio } from '../lib/audio';
 
 interface Props {
@@ -37,8 +37,38 @@ export default function LoginPage({ backendMode, onSignIn, externalNotice }: Pro
     }
   };
 
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const handler = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', handler);
+    return () => document.removeEventListener('fullscreenchange', handler);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+  };
+
   return (
     <div className="w-full h-full overflow-y-auto bg-[#1b2920] flex flex-col items-center justify-center p-4 relative">
+      <div className="absolute top-3 right-3 z-20">
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          className="voxel-btn p-2 bg-[#2c3830] text-white flex items-center gap-1.5 text-xs font-bold"
+          title={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
+          aria-label="Layar Penuh"
+        >
+          {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
+          <span className="hidden sm:inline">{isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}</span>
+        </button>
+      </div>
       {/* Latar kotak pixel halus */}
       <div
         className="pointer-events-none fixed inset-0 opacity-15"

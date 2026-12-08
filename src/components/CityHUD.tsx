@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Award,
   Settings,
@@ -10,6 +10,8 @@ import {
   AlertTriangle,
   ArrowUp,
   Palette,
+  Maximize,
+  Minimize,
 } from 'lucide-react';
 import type {
   BuildingInfo,
@@ -76,6 +78,24 @@ export default function CityHUD({
   const [joyKnob, setJoyKnob] = useState({ x: 0, y: 0 });
   const joyBaseRef = useRef<HTMLDivElement | null>(null);
   const joyPointerId = useRef<number | null>(null);
+
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const handler = () => setIsFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', handler);
+    return () => document.removeEventListener('fullscreenchange', handler);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else {
+      if (document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+  };
 
   const title = getCosmeticTitle(player.xp || 0);
 
@@ -186,6 +206,15 @@ export default function CityHUD({
               aria-label={muted ? 'Nyalakan suara' : 'Bisukan suara'}
             >
               {muted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={toggleFullscreen}
+              className="voxel-btn p-1.5 bg-[#2c3830] text-white"
+              title={isFullscreen ? 'Keluar Layar Penuh' : 'Layar Penuh'}
+              aria-label="Layar Penuh"
+            >
+              {isFullscreen ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
             </button>
             <button
               type="button"

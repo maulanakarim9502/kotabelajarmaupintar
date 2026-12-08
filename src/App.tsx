@@ -484,9 +484,6 @@ export default function App() {
 
   const handleEnterGedungAttempt = async () => {
     if (!authUser) return;
-    // Validasi juga di sisi data, bukan hanya UI (Bagian 17)
-    const freshPlayer = (await backend.read<PlayerRecord>(`players/${authUser.uid}`)) || player;
-    const freshDone = countCompletedMissions(freshPlayer);
     const freshSession = (await backend.read<SessionState>('session')) || session;
 
     if (freshSession.status !== 'lobby_open') {
@@ -497,19 +494,15 @@ export default function App() {
       );
       return;
     }
-    if (freshDone < settings.minMisi) {
-      showToast(`Selesaikan ${settings.minMisi - freshDone} misi lagi untuk masuk Gedung Ular.`);
-      return;
-    }
     setDialogBuilding(null);
     setScreen('rotate');
   };
 
   const handleConfirmLandscapeReady = async () => {
     if (!authUser || !player) return;
-    const freshDone = countCompletedMissions(player);
-    if (freshDone < settings.minMisi || session.status !== 'lobby_open') {
-      showToast('Tidak dapat masuk lobby sekarang.');
+    const freshSession = (await backend.read<SessionState>('session')) || session;
+    if (freshSession.status !== 'lobby_open') {
+      showToast('Gedung Ular belum dibuka guru.');
       setScreen('city');
       return;
     }
@@ -710,18 +703,15 @@ export default function App() {
   ).length;
 
   const isArenaDialog = Boolean(dialogBuilding?.isArena);
-  const arenaRemaining = Math.max(0, settings.minMisi - missionsDone);
   const arenaDisabled =
-    isArenaDialog && (session.status !== 'lobby_open' || arenaRemaining > 0);
+    isArenaDialog && session.status !== 'lobby_open';
   const arenaDisabledReason = !isArenaDialog
     ? undefined
     : session.status === 'idle'
       ? 'Gedung belum dibuka guru. Tunggu guru membuka dari Web Guru / Ruang Guru.'
       : session.status !== 'lobby_open'
         ? 'Lobby dikunci atau pertandingan sedang berjalan. Tunggu sesi berikutnya.'
-        : arenaRemaining > 0
-          ? `Selesaikan ${arenaRemaining} misi lagi (saat ini ${missionsDone}/${settings.minMisi}).`
-          : undefined;
+        : undefined;
 
   return (
     <div className="relative w-full h-full bg-[#9ad5f5] overflow-hidden">
