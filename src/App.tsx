@@ -703,15 +703,8 @@ export default function App() {
   ).length;
 
   const isArenaDialog = Boolean(dialogBuilding?.isArena);
-  const arenaDisabled =
-    isArenaDialog && session.status !== 'lobby_open';
-  const arenaDisabledReason = !isArenaDialog
-    ? undefined
-    : session.status === 'idle'
-      ? 'Gedung belum dibuka guru. Tunggu guru membuka dari Web Guru / Ruang Guru.'
-      : session.status !== 'lobby_open'
-        ? 'Lobby dikunci atau pertandingan sedang berjalan. Tunggu sesi berikutnya.'
-        : undefined;
+  const arenaDisabled = false;
+  const arenaDisabledReason = undefined;
 
   return (
     <div className="relative w-full h-full bg-[#9ad5f5] overflow-hidden">

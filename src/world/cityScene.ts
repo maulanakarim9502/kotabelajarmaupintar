@@ -485,37 +485,12 @@ export class CitySceneController {
     this.camYaw = this.playerRotY;
   }
 
-  public updateArenaDoorStatus(status: SessionStatus, missionsDone: number, minMisi: number) {
+  public updateArenaDoorStatus(_status: SessionStatus, _missionsDone: number, _minMisi: number) {
     const arenaB = this.buildings.find((b) => b.info.isArena);
     if (!arenaB?.statusSprite) return;
-    let text = 'Gedung belum dibuka guru';
-    let border = '#f59e0b';
-    let color = '#fde68a';
-    const remaining = Math.max(0, minMisi - missionsDone);
-
-    if (status === 'idle') {
-      text = 'Gedung belum dibuka guru';
-      border = '#f59e0b';
-      color = '#fde68a';
-    } else if (status === 'lobby_open') {
-      if (remaining > 0) {
-        text = `Selesaikan ${remaining} misi lagi`;
-        border = '#ef4444';
-        color = '#fecaca';
-      } else {
-        text = 'TERBUKA · Tekan E / Masuk!';
-        border = '#84cc16';
-        color = '#d9f99d';
-      }
-    } else if (status === 'lobby_lock') {
-      text = 'Lobby dikunci · Tunggu sesi baru';
-      border = '#f97316';
-      color = '#fed7aa';
-    } else {
-      text = 'Pertandingan sedang berlangsung';
-      border = '#38bdf8';
-      color = '#bae6fd';
-    }
+    const text = 'TERBUKA 24 JAM · Masuk!';
+    const border = '#84cc16';
+    const color = '#d9f99d';
 
     if (text !== this.arenaDoorLastText) {
       this.arenaDoorLastText = text;
