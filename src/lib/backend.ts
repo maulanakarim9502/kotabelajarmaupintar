@@ -1,6 +1,6 @@
 import type { AuthUser, GameSettings } from '../types';
 import { DEFAULT_WEB_GURU_HASH, DEFAULT_RUANG_GURU_HASH } from './hash';
-import { LocalDemoBackend } from './localDemoBackend';
+import { ServerSyncBackend } from './serverSyncBackend';
 import { FirebaseBackend, isFirebaseConfigured } from './firebaseBackend';
 
 export type UnsubscribeFn = () => void;
@@ -22,7 +22,7 @@ export interface BackendAdapter {
 }
 
 export const DEFAULT_SETTINGS: GameSettings = {
-  minMisi: 3,
+  minMisi: 0,
   speed: 7,
   roundSeconds: 45,
   arenaMode: 'auto',
@@ -56,9 +56,9 @@ export function getBackend(): BackendAdapter {
       cachedBackend = new FirebaseBackend();
       return cachedBackend;
     } catch (err) {
-      console.warn('Gagal menginisialisasi Firebase, beralih ke Mode Demo Lokal:', err);
+      console.warn('Gagal menginisialisasi Firebase, beralih ke ServerSyncBackend:', err);
     }
   }
-  cachedBackend = new LocalDemoBackend();
+  cachedBackend = new ServerSyncBackend();
   return cachedBackend;
 }
