@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { getRegionalWeather } from '../lib/weather';
 import type {
   AvatarSkin,
   BuildingInfo,
@@ -134,9 +135,10 @@ export class CitySceneController {
     this.renderer.domElement.style.touchAction = 'none';
 
     this.scene = new THREE.Scene();
-    const skyColor = new THREE.Color('#9ad5f5');
+    const weather = getRegionalWeather();
+    const skyColor = new THREE.Color(weather.sky);
     this.scene.background = skyColor;
-    this.scene.fog = new THREE.Fog('#9ad5f5', 55, 135);
+    this.scene.fog = new THREE.Fog(weather.fog, 55, 135);
 
     const pmrem = new THREE.PMREMGenerator(this.renderer);
     this.envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -148,11 +150,11 @@ export class CitySceneController {
     const h = Math.max(1, container.clientHeight);
     this.camera = new THREE.PerspectiveCamera(58, w / h, 0.2, 220);
 
-    // Warm/cool 3-point outdoor lighting
-    const hemi = new THREE.HemisphereLight('#dff3ff', '#4b6b3a', 0.85);
+    // Warm/cool outdoor lighting matched to regional time/weather
+    const hemi = new THREE.HemisphereLight(weather.hemiSky, weather.hemiGround, 0.85);
     this.scene.add(hemi);
 
-    this.dirLight = new THREE.DirectionalLight('#fff2d6', 1.45);
+    this.dirLight = new THREE.DirectionalLight(weather.light, 1.45);
     this.dirLight.position.set(36, 56, 28);
     this.dirLight.shadow.bias = -0.0005;
     this.dirLight.shadow.normalBias = 0.03;

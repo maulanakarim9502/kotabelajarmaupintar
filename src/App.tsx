@@ -96,7 +96,7 @@ export default function App() {
   const [objectives, setObjectives] = useState<LearningObjective[]>(DEFAULT_OBJECTIVES);
   const [bankSoal, setBankSoal] = useState<QuestionItem[]>(BANK_SOAL_DEFAULT);
   const [session, setSession] = useState<SessionState>({
-    status: 'idle',
+    status: 'lobby_open',
     round: 0,
     startedAt: 0,
     hostUid: '',

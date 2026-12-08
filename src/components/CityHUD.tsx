@@ -21,6 +21,7 @@ import type {
 } from '../types';
 import { getCosmeticTitle } from '../data/materi';
 import { EMOTE_LABELS } from '../world/avatar';
+import { getRegionalWeather } from '../lib/weather';
 
 interface Props {
   player: PlayerRecord;
@@ -98,6 +99,7 @@ export default function CityHUD({
   };
 
   const title = getCosmeticTitle(player.xp || 0);
+  const weather = getRegionalWeather();
 
   const triggerEmote = (em: EmoteType) => {
     if (emoteCooldown) return;
@@ -160,6 +162,8 @@ export default function CityHUD({
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-x-2 text-[11px] text-[#c7d6c9] font-mono-num">
+              <span className="text-[#fde047] font-bold">{weather.icon} {weather.name}</span>
+              <span>·</span>
               <span className="text-[#fde047] font-bold">{player.xp || 0} XP</span>
               <span>·</span>
               <span>Misi {missionsDone}/{minMisi}</span>
