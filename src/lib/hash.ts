@@ -2,7 +2,7 @@
 // Cara mengganti hash lihat README.md atau atur VITE_TEACHER_WEB_HASH / VITE_TEACHER_ROOM_HASH
 export const DEFAULT_WEB_GURU_HASH =
   (import.meta.env.VITE_TEACHER_WEB_HASH as string | undefined)?.trim() ||
-  '68e089c5d93fb9c29ea60fa6ba5db9b3415e9b7ba5c495181827f3e3a54f544a';
+  'b824f2318dda04d18fccb6bd96764bbb962f851bc92e06bbfa4cc199098cbead';
 
 export const DEFAULT_RUANG_GURU_HASH =
   (import.meta.env.VITE_TEACHER_ROOM_HASH as string | undefined)?.trim() ||

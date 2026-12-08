@@ -192,26 +192,16 @@ export default function LoginPage({ backendMode, onSignIn, externalNotice }: Pro
                   <LogIn className="w-4 h-4" />
                   <span>{loading ? 'Masuk...' : 'Masuk dengan Google (Demo)'}</span>
                 </button>
-                <div className="flex flex-wrap gap-1.5 pt-1">
+                <div className="pt-1">
                   <button
                     type="button"
                     onClick={() => {
                       setDemoName('Andi Pratama');
                       setDemoEmail('andi@demo.maupintar.id');
                     }}
-                    className="px-2 py-1 text-[11px] bg-[#2a382e] hover:bg-[#35473a] text-[#c7d6c9] border border-[#465a4c]"
+                    className="w-full px-3 py-1.5 text-xs bg-[#2a382e] hover:bg-[#35473a] text-[#c7d6c9] border border-[#465a4c] font-semibold"
                   >
-                    Isi Siswa Demo
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDemoName('Pak Guru');
-                      setDemoEmail('guru@demo.maupintar.id');
-                    }}
-                    className="px-2 py-1 text-[11px] bg-[#2a382e] hover:bg-[#35473a] text-[#fde047] border border-[#465a4c]"
-                  >
-                    Isi Guru Demo
+                    Isi Contoh Nama Siswa Demo
                   </button>
                 </div>
               </form>
