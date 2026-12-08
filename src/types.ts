@@ -41,6 +41,10 @@ export interface AvatarSkin {
   skin: string;
   hat: 'none' | 'cap' | 'beanie' | 'crown' | 'bandana';
   hatColor: string;
+  hairStyle?: 'short' | 'long' | 'spiky' | 'bob';
+  shirtStyle?: 'plain' | 'striped' | 'hoodie' | 'uniform';
+  accessory?: 'none' | 'glasses' | 'backpack' | 'scarf' | 'cape';
+  shoeColor?: string;
 }
 
 export interface MissionProgress {
@@ -73,9 +77,10 @@ export interface PlayerRecord {
 export interface CityPresence {
   uid: string;
   x: number;
+  y?: number;
   z: number;
   rotY: number;
-  anim: 'idle' | 'walk' | 'run';
+  anim: 'idle' | 'walk' | 'run' | 'jump';
   name: string;
   skin: AvatarSkin;
   emote?: EmoteType | null;

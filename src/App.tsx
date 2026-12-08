@@ -44,6 +44,7 @@ import ObjectivesBoard from './components/ObjectivesBoard';
 import CityHUD from './components/CityHUD';
 import DialogBox from './components/DialogBox';
 import PassportModal from './components/PassportModal';
+import CharacterModal from './components/CharacterModal';
 import SettingsModal from './components/SettingsModal';
 import MissionRunner from './components/MissionRunner';
 import RotateOverlay from './components/RotateOverlay';
@@ -113,6 +114,7 @@ export default function App() {
   const [pingMs, setPingMs] = useState(24);
   const [showObjectives, setShowObjectives] = useState(false);
   const [showPassport, setShowPassport] = useState(false);
+  const [showCharacter, setShowCharacter] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [nearbyBuilding, setNearbyBuilding] = useState<BuildingInfo | null>(null);
   const [dialogBuilding, setDialogBuilding] = useState<BuildingInfo | null>(null);
@@ -360,6 +362,7 @@ export default function App() {
           const payload: CityPresence = {
             uid: authUser.uid,
             x: pos.x,
+            y: pos.y,
             z: pos.z,
             rotY: pos.rotY,
             anim: pos.anim,
@@ -743,12 +746,14 @@ export default function App() {
           }}
           onJoystick={(x, y) => cityCtrlRef.current?.setJoystick(x, y)}
           onSprint={(active) => cityCtrlRef.current?.setMobileSprint(active)}
+          onJump={(active) => cityCtrlRef.current?.setMobileJump(active)}
           onEmote={(emote) => {
             lastEmoteRef.current = { emote, at: Date.now() };
             cityCtrlRef.current?.triggerLocalEmote(emote);
             gameAudio.click();
           }}
           onOpenPassport={() => setShowPassport(true)}
+          onOpenCharacter={() => setShowCharacter(true)}
           onOpenSettings={() => setShowSettings(true)}
           onToggleMute={() => setPrefs((p) => ({ ...p, muted: !p.muted }))}
           onSwitchRole={() => setScreen('role')}
@@ -817,6 +822,15 @@ export default function App() {
           onUpdateSkin={handleUpdateSkin}
           onTeleportBuilding={(id) => cityCtrlRef.current?.teleportNearBuilding(id)}
           onClose={() => setShowPassport(false)}
+        />
+      )}
+
+      {showCharacter && player && (
+        <CharacterModal
+          playerName={displayName}
+          initialSkin={player.skin || DEFAULT_SKIN}
+          onSave={handleUpdateSkin}
+          onClose={() => setShowCharacter(false)}
         />
       )}
 

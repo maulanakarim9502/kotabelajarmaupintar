@@ -33,7 +33,13 @@ const _dummy = new THREE.Object3D();
 
 export interface CitySceneCallbacks {
   onNearbyBuilding: (building: BuildingInfo | null) => void;
-  onPresenceTick: (pos: { x: number; z: number; rotY: number; anim: 'idle' | 'walk' | 'run' }) => void;
+  onPresenceTick: (pos: {
+    x: number;
+    y: number;
+    z: number;
+    rotY: number;
+    anim: 'idle' | 'walk' | 'run' | 'jump';
+  }) => void;
   onInteractKey: () => void;
   onAutoDowngradeQuality?: (next: GraphicsQuality) => void;
   onMinimapTick?: (x: number, z: number, rotY: number) => void;
@@ -57,23 +63,30 @@ export class CitySceneController {
     {
       rig: VoxelAvatarRig;
       targetX: number;
+      targetY: number;
       targetZ: number;
       targetRotY: number;
-      anim: 'idle' | 'walk' | 'run';
+      anim: 'idle' | 'walk' | 'run' | 'jump';
       skinHash: string;
     }
   >();
 
   private playerX = 0;
+  private playerY = 0;
+  private playerVy = 0;
   private playerZ = 4;
   private playerRotY = Math.PI; // menghadap Utara (Balai Informasi & Gedung Ular)
   private camYaw = Math.PI;
   private camPitch = 0.34;
+  private isGrounded = true;
+  private coyoteTimer = 0;
+  private jumpBufferTimer = 0;
 
   private keys = new Set<string>();
   private joyX = 0;
   private joyY = 0;
   private mobileSprint = false;
+  private mobileJumpHeld = false;
   private isDraggingCam = false;
   private lastPointerX = 0;
   private lastPointerY = 0;
@@ -448,6 +461,13 @@ export class CitySceneController {
     this.mobileSprint = sprint;
   }
 
+  public setMobileJump(held: boolean) {
+    if (held && !this.mobileJumpHeld) {
+      this.jumpBufferTimer = 0.12;
+    }
+    this.mobileJumpHeld = held;
+  }
+
   public teleportNearBuilding(buildingId: string) {
     const b = CITY_BUILDINGS.find((x) => x.id === buildingId);
     if (!b) return;
@@ -522,15 +542,17 @@ export class CitySceneController {
 
     for (const p of filtered) {
       const skinHash = JSON.stringify(p.skin || {});
+      const py = typeof p.y === 'number' ? p.y : 0;
       let entry = this.remoteAvatars.get(p.uid);
       if (!entry) {
         const rig = createVoxelAvatar(p.name || 'Siswa', p.skin);
-        rig.root.position.set(p.x, 0, p.z);
+        rig.root.position.set(p.x, py, p.z);
         rig.root.rotation.y = p.rotY || 0;
         this.scene.add(rig.root);
         entry = {
           rig,
           targetX: p.x,
+          targetY: py,
           targetZ: p.z,
           targetRotY: p.rotY || 0,
           anim: p.anim || 'idle',
@@ -539,6 +561,7 @@ export class CitySceneController {
         this.remoteAvatars.set(p.uid, entry);
       } else {
         entry.targetX = p.x;
+        entry.targetY = py;
         entry.targetZ = p.z;
         entry.targetRotY = p.rotY || 0;
         entry.anim = p.anim || 'idle';
@@ -557,6 +580,12 @@ export class CitySceneController {
     const tag = (e.target as HTMLElement | null)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     const code = e.code;
+    if (code === 'Space') {
+      e.preventDefault();
+      if (!this.keys.has('Space')) {
+        this.jumpBufferTimer = 0.12;
+      }
+    }
     this.keys.add(code);
     if (code === 'KeyE' || code === 'Enter') {
       this.callbacks.onInteractKey();
@@ -700,7 +729,38 @@ export class CitySceneController {
     const len = Math.hypot(inX, inY);
     const isSprint =
       this.mobileSprint || this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    let anim: 'idle' | 'walk' | 'run' = 'idle';
+    const jumpHeld = this.mobileJumpHeld || this.keys.has('Space');
+
+    // Fisika lompat MCPE (gravitasi, coyote time, jump buffer, & tahan untuk lompat beruntun)
+    if (this.isGrounded) {
+      this.coyoteTimer = 0.09;
+    } else {
+      this.coyoteTimer = Math.max(0, this.coyoteTimer - dt);
+    }
+    this.jumpBufferTimer = Math.max(0, this.jumpBufferTimer - dt);
+
+    if ((this.jumpBufferTimer > 0 || (jumpHeld && this.isGrounded)) && this.coyoteTimer > 0) {
+      this.playerVy = 8.9;
+      this.isGrounded = false;
+      this.coyoteTimer = 0;
+      this.jumpBufferTimer = 0;
+      gameAudio.jump();
+    }
+
+    if (!this.isGrounded) {
+      this.playerVy -= 24.5 * dt;
+      this.playerY += this.playerVy * dt;
+      if (this.playerY <= 0) {
+        this.playerY = 0;
+        if (this.playerVy < -3.5) {
+          gameAudio.land();
+        }
+        this.playerVy = 0;
+        this.isGrounded = true;
+      }
+    }
+
+    let anim: 'idle' | 'walk' | 'run' | 'jump' = this.isGrounded ? 'idle' : 'jump';
 
     if (len > 0.08) {
       const nx = inX / Math.max(1, len);
@@ -711,7 +771,9 @@ export class CitySceneController {
       const rightZ = Math.sin(this.camYaw);
       const moveX = forwardX * ny + rightX * nx;
       const moveZ = forwardZ * ny + rightZ * nx;
-      const speed = isSprint ? 12.2 : 7.6;
+      // Bonus kecepatan ringan saat sprint-jump ala MCPE!
+      const baseSpeed = isSprint ? 12.2 : 7.6;
+      const speed = !this.isGrounded && isSprint ? baseSpeed * 1.14 : baseSpeed;
 
       const [rx, rz] = this.resolveCollisions(
         this.playerX + moveX * speed * dt,
@@ -725,20 +787,22 @@ export class CitySceneController {
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       this.playerRotY += diff * (1 - Math.exp(-12 * dt));
-      anim = isSprint ? 'run' : 'walk';
 
-      const stepInterval = isSprint ? 240 : 370;
-      if (now - this.lastStepSound > stepInterval) {
-        this.lastStepSound = now;
-        gameAudio.step();
+      if (this.isGrounded) {
+        anim = isSprint ? 'run' : 'walk';
+        const stepInterval = isSprint ? 240 : 370;
+        if (now - this.lastStepSound > stepInterval) {
+          this.lastStepSound = now;
+          gameAudio.step();
+        }
       }
     }
 
-    this.localAvatar.root.position.set(this.playerX, 0, this.playerZ);
+    this.localAvatar.root.position.set(this.playerX, this.playerY, this.playerZ);
     this.localAvatar.root.rotation.y = this.playerRotY;
-    this.localAvatar.animate(dt, anim, elapsed, 0);
+    this.localAvatar.animate(dt, anim, elapsed, 0, this.playerY);
 
-    // Camera third-person behind player with wall pull-in
+    // Camera third-person behind player with smooth Y follow on jump & wall pull-in
     const maxDist = 8.4;
     let camDist = maxDist;
     const horiz = Math.cos(this.camPitch);
@@ -750,10 +814,10 @@ export class CitySceneController {
         break;
       }
     }
-    _camTarget.set(this.playerX, 1.9, this.playerZ);
+    _camTarget.set(this.playerX, 1.9 + this.playerY * 0.65, this.playerZ);
     _camDesired.set(
       this.playerX + dirX * camDist,
-      2.1 + Math.sin(this.camPitch) * camDist,
+      2.1 + this.playerY * 0.55 + Math.sin(this.camPitch) * camDist,
       this.playerZ + dirZ * camDist,
     );
     const camLerp = 1 - Math.exp(-12 * dt);
@@ -781,18 +845,19 @@ export class CitySceneController {
       npc.group.position.y = npc.baseY + Math.sin(elapsed * 2.4 + npc.phase) * 0.06;
     }
 
-    // Interpolate remote avatars
+    // Interpolate remote avatars (including Y height when jumping!)
     const remLerp = 1 - Math.exp(-10 * dt);
     for (const entry of this.remoteAvatars.values()) {
       const root = entry.rig.root;
       root.position.x += (entry.targetX - root.position.x) * remLerp;
+      root.position.y += (entry.targetY - root.position.y) * Math.min(1, remLerp * 1.35);
       root.position.z += (entry.targetZ - root.position.z) * remLerp;
       let rd = entry.targetRotY - root.rotation.y;
       while (rd > Math.PI) rd -= Math.PI * 2;
       while (rd < -Math.PI) rd += Math.PI * 2;
       root.rotation.y += rd * remLerp;
       const dist = _vec3.copy(root.position).distanceTo(this.camera.position);
-      entry.rig.animate(dt, entry.anim, elapsed, dist);
+      entry.rig.animate(dt, entry.anim, elapsed, dist, root.position.y);
     }
 
     // Check nearby building door
@@ -816,6 +881,7 @@ export class CitySceneController {
       this.lastPresenceSent = now;
       this.callbacks.onPresenceTick({
         x: Math.round(this.playerX * 100) / 100,
+        y: Math.round(this.playerY * 100) / 100,
         z: Math.round(this.playerZ * 100) / 100,
         rotY: Math.round(this.playerRotY * 100) / 100,
         anim,

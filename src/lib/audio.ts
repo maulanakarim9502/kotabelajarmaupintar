@@ -65,6 +65,14 @@ class GameAudio {
     this.playTone(130 + Math.random() * 25, 0.045, 'triangle', 0.025, 0, 90);
   }
 
+  jump() {
+    this.playTone(210, 0.11, 'triangle', 0.055, 0, 410);
+  }
+
+  land() {
+    this.playTone(115, 0.06, 'triangle', 0.04, 0, 62);
+  }
+
   click() {
     this.playTone(520, 0.05, 'square', 0.04, 0, 680);
   }

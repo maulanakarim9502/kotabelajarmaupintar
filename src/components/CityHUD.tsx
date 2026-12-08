@@ -8,6 +8,8 @@ import {
   LogOut,
   ArrowLeftRight,
   AlertTriangle,
+  ArrowUp,
+  Palette,
 } from 'lucide-react';
 import type {
   BuildingInfo,
@@ -33,8 +35,10 @@ interface Props {
   onInteract: () => void;
   onJoystick: (x: number, y: number) => void;
   onSprint: (active: boolean) => void;
+  onJump: (active: boolean) => void;
   onEmote: (emote: EmoteType) => void;
   onOpenPassport: () => void;
+  onOpenCharacter: () => void;
   onOpenSettings: () => void;
   onToggleMute: () => void;
   onSwitchRole: () => void;
@@ -58,8 +62,10 @@ export default function CityHUD({
   onInteract,
   onJoystick,
   onSprint,
+  onJump,
   onEmote,
   onOpenPassport,
+  onOpenCharacter,
   onOpenSettings,
   onToggleMute,
   onSwitchRole,
@@ -158,6 +164,15 @@ export default function CityHUD({
           <div className="pointer-events-auto flex items-center gap-1.5">
             <button
               type="button"
+              onClick={onOpenCharacter}
+              className="voxel-btn px-2.5 py-1.5 bg-[#0284c7] text-white text-xs font-extrabold flex items-center gap-1 whitespace-nowrap"
+              title="Kostumisasi Karakter 3D"
+            >
+              <Palette className="w-3.5 h-3.5" />
+              <span className="hidden xs:inline sm:inline">Karakter</span>
+            </button>
+            <button
+              type="button"
               onClick={onOpenPassport}
               className="voxel-btn px-2.5 py-1.5 bg-[#ca8a04] text-[#101612] text-xs font-extrabold flex items-center gap-1 whitespace-nowrap"
             >
@@ -249,7 +264,7 @@ export default function CityHUD({
             />
           </div>
           <div className="hidden lg:block px-2.5 py-1.5 bg-[#101612]/80 border border-[#3a4a3f] text-[11px] text-[#c7d6c9]">
-            WASD/Panah: Jalan · Shift: Lari · Seret: Kamera · E: Masuk/Bicara
+            WASD/Panah: Jalan · Shift: Lari · Spasi: Lompat · Seret: Kamera · E: Masuk
           </div>
         </div>
 
@@ -282,29 +297,48 @@ export default function CityHUD({
           )}
         </div>
 
-        {/* Tombol Emote & Lari Kanan Bawah */}
+        {/* Tombol Kontrol MCPE Kanan Bawah: Emote, Lari, & LOMPAT (tahan untuk lompat terus) */}
         <div className="pointer-events-auto flex items-end gap-2">
-          <button
-            type="button"
-            onClick={() => setShowEmotes((s) => !s)}
-            className="voxel-btn w-12 h-12 bg-[#2c3830] text-[#fde047] flex items-center justify-center"
-            title="Emote Preset"
-            aria-label="Emote Preset"
-          >
-            <Smile className="w-5 h-5" />
-          </button>
+          <div className="flex flex-col items-end gap-2">
+            <button
+              type="button"
+              onClick={() => setShowEmotes((s) => !s)}
+              className="voxel-btn w-12 h-11 bg-[#2c3830] text-[#fde047] flex items-center justify-center"
+              title="Emote Preset"
+              aria-label="Emote Preset"
+            >
+              <Smile className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onPointerDown={(e) => {
+                e.stopPropagation();
+                e.currentTarget.setPointerCapture(e.pointerId);
+                onSprint(true);
+              }}
+              onPointerUp={() => onSprint(false)}
+              onPointerCancel={() => onSprint(false)}
+              className="voxel-btn w-16 h-12 bg-[#0284c7] text-white text-xs font-extrabold touch-none select-none"
+            >
+              LARI
+            </button>
+          </div>
+
           <button
             type="button"
             onPointerDown={(e) => {
               e.stopPropagation();
-              onSprint(true);
+              e.currentTarget.setPointerCapture(e.pointerId);
+              onJump(true);
             }}
-            onPointerUp={() => onSprint(false)}
-            onPointerLeave={() => onSprint(false)}
-            onPointerCancel={() => onSprint(false)}
-            className="voxel-btn w-16 h-12 bg-[#0284c7] text-white text-xs font-extrabold touch-none"
+            onPointerUp={() => onJump(false)}
+            onPointerCancel={() => onJump(false)}
+            className="voxel-btn w-20 h-20 sm:w-22 sm:h-22 rounded-full bg-[#4d7c0f] text-white flex flex-col items-center justify-center gap-0.5 touch-none select-none"
+            aria-label="Lompat"
+            title="Lompat (Spasi)"
           >
-            LARI
+            <ArrowUp className="w-7 h-7 stroke-[3]" />
+            <span className="text-[10px] font-extrabold leading-none">LOMPAT</span>
           </button>
         </div>
       </div>
