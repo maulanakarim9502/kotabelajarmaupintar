@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-pixel: 'Press Start 2P', monospace;
+    --font-body: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', monospace;
+  }
+
+  html,
+  body,
+  #root {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-body);
+    touch-action: manipulation;
+  }
+
+  html.text-scale-lg {
+    font-size: 18px;
+  }
+
+  html.high-contrast {
+    filter: contrast(1.18);
+  }
+}
+
+.font-pixel {
+  font-family: var(--font-pixel);
+  letter-spacing: 0.02em;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Minecraft-inspired crisp voxel inventory panels (NO backdrop-filter over WebGL) */
+.voxel-panel {
+  background-color: #212a24;
+  border: 3px solid #101612;
+  box-shadow:
+    inset 3px 3px 0px #3a4a3f,
+    inset -3px -3px 0px #151c17,
+    0 6px 0 rgba(0, 0, 0, 0.35);
+}
+
+.voxel-panel-light {
+  background-color: #eef2e8;
+  color: #18211a;
+  border: 3px solid #263329;
+  box-shadow:
+    inset 3px 3px 0px #ffffff,
+    inset -3px -3px 0px #cbd3c2,
+    0 6px 0 rgba(16, 22, 18, 0.25);
+}
+
+.voxel-btn {
+  border: 3px solid #101612;
+  box-shadow:
+    inset 2px 2px 0px rgba(255, 255, 255, 0.32),
+    inset -2px -2px 0px rgba(0, 0, 0, 0.32),
+    0 4px 0 #101612;
+  transition: transform 80ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 80ms cubic-bezier(0.16, 1, 0.3, 1), filter 120ms ease;
+}
+
+.voxel-btn:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.voxel-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 2px 2px 0px rgba(0, 0, 0, 0.28),
+    inset -2px -2px 0px rgba(255, 255, 255, 0.16),
+    0 1px 0 #101612;
+}
+
+.voxel-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pixel-render {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Custom subtle scrollbars for modals and teacher tables */
+.voxel-scroll::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+.voxel-scroll::-webkit-scrollbar-track {
+  background: #171f1a;
+}
+.voxel-scroll::-webkit-scrollbar-thumb {
+  background: #465a4c;
+  border: 1px solid #101612;
+}
+.voxel-scroll::-webkit-scrollbar-thumb:hover {
+  background: #5b7463;
+}

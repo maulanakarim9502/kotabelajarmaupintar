@@ -1,0 +1,779 @@
+=====================================================================
+PROMPT V2 UNTUK GOOGLE AI STUDIO (BUILD MODE)
+"CACING PENCERNAAN: KOTA PETUALANGAN + ARENA REBUTAN APEL"
+Game Pembelajaran Multiplayer 3D - IPA SMP Kelas VIII - Sistem Pencernaan
+=====================================================================
+
+---------------------------------------------------------------------
+CARA PAKAI (UNTUK GURU, BUKAN UNTUK AI)
+---------------------------------------------------------------------
+1. Tempel SELURUH isi file ini ke kotak prompt Google AI Studio (Build).
+2. Jika hasilnya terpotong atau ada fitur yang belum jadi, ketik:
+   "Lanjutkan. Selesaikan semua file yang belum lengkap, jangan hapus fitur
+   yang sudah ada." Lalu gunakan PROMPT FASE di BAGIAN 19 satu per satu.
+3. Setelah jadi: unduh/ekspor kode, upload ke GitHub, import ke Vercel,
+   isi Environment Variables Firebase (lihat BAGIAN 15 dan README yang dibuat AI).
+4. Materi dan soal di BAGIAN 13 dan 14 disusun dari buku IPA SMP Kelas VIII
+   Kemendikbudristek (sumber di BAGIAN 13). Guru sebaiknya mencocokkannya
+   dengan Modul Ajar / Alur Tujuan Pembelajaran sekolah masing-masing.
+
+=====================================================================
+BAGIAN 0 - PERAN DAN TUJUAN
+=====================================================================
+Kamu adalah senior full-stack game developer (React, TypeScript, Three.js,
+Firebase) sekaligus perancang game edukasi. Bangun aplikasi web LENGKAP,
+rapi, siap deploy ke Vercel, bisa dimainkan di HP/tablet (landscape) dan laptop.
+
+SEMUA TEKS ANTARMUKA = BAHASA INDONESIA yang ramah untuk siswa SMP.
+Materi dan soal WAJIB mengikuti data di BAGIAN 13 dan 14. DILARANG mengarang
+fakta IPA di luar data tersebut. Jika menambah soal, wajib sesuai materi.
+
+=====================================================================
+BAGIAN 1 - RINGKASAN KONSEP (BIG PICTURE)
+=====================================================================
+Game punya DUA MODE yang berurutan:
+
+  MODE 1 - PETUALANGAN KOTA (belajar, santai, bisa dijelajahi bebas)
+     Siswa login, lalu berjalan di "Kota Nutrisi" 3D bergaya Minecraft.
+     Di kota ada bangunan/zona misi yang mengajarkan materi (nutrien,
+     kalori, Isi Piringku, label gizi, organ pencernaan, gangguan pencernaan).
+     Siswa lain terlihat berkeliaran (multiplayer). Siswa mengumpulkan
+     Stempel Misi dan XP.
+
+  MODE 2 - ARENA KOMPETITIF "CACING REBUTAN APEL"
+     Kalau siswa sudah siap bermain, ia masuk ke "GEDUNG ULAR NOKIA" di kota.
+     Di dalam gedung ada ruang tunggu (lobby). Siswa memiringkan layar
+     (landscape) dan menunggu guru memulai. Setelah guru masuk Ruang Guru
+     (sandi) dan menekan MULAI, semua siswa di lobby dipindahkan bersama-sama
+     ke arena. Permainan seperti Snake Nokia jadul, tetapi ada ronde bertingkat:
+     jumlah apel selalu lebih sedikit dari jumlah pemain, yang tidak kebagian
+     apel gugur.
+
+ALUR BESAR:
+  Login Google -> Pilih peran -> [Siswa] Papan Tujuan Pembelajaran ->
+  KOTA PETUALANGAN (misi belajar) -> Pintu Gedung Ular Nokia ->
+  Overlay putar layar (landscape) -> LOBBY GEDUNG (menunggu guru) ->
+  Hitung mundur -> ARENA (ronde 1,2,3,...) -> Gugur/Juara ->
+  Layar hasil -> kembali ke Kota (menunggu sesi berikutnya).
+
+  [Guru] Login Google -> Web Guru (sandi 1) -> Ruang Guru (sandi 2) ->
+  Kontrol sesi, MULAI, proyektor kelas, unduh hasil.
+
+=====================================================================
+BAGIAN 2 - TECH STACK DAN ATURAN ARSITEKTUR (WAJIB)
+=====================================================================
+- React + TypeScript + Vite (output statis "dist", cocok untuk Vercel).
+- Tailwind CSS untuk UI 2D (HUD, menu, modal).
+- Three.js (boleh React Three Fiber + drei). Tanpa aset 3D/gambar/suara
+  eksternal yang berat: semua tekstur dibuat prosedural via canvas dan suara
+  via WebAudio.
+- Firebase Authentication (Google, signInWithPopup; fallback signInWithRedirect
+  untuk HP) + Firebase Realtime Database (data realtime).
+- Konfigurasi Firebase dari environment variable Vite:
+  VITE_FIREBASE_API_KEY, VITE_FIREBASE_AUTH_DOMAIN, VITE_FIREBASE_DATABASE_URL,
+  VITE_FIREBASE_PROJECT_ID, VITE_FIREBASE_STORAGE_BUCKET,
+  VITE_FIREBASE_MESSAGING_SENDER_ID, VITE_FIREBASE_APP_ID. Buat .env.example.
+  Jangan hard-code kunci apa pun.
+- Tanpa server Node/Express. Semua berjalan di klien + Firebase.
+
+ATURAN ARSITEKTUR PENTING (supaya bisa dites di preview AI Studio):
+1. Buat "lapisan adapter" src/lib/backend.ts dengan antarmuka yang sama
+   (auth, read/write/subscribe/onDisconnect). Sediakan DUA implementasi:
+   a) FirebaseBackend (produksi).
+   b) LocalDemoBackend: berjalan tanpa Firebase memakai BroadcastChannel +
+      localStorage sehingga beberapa tab browser bisa saling "multiplayer",
+      dengan login palsu (input nama) agar fitur bisa dites di preview.
+   Aplikasi otomatis memakai LocalDemoBackend jika variabel Firebase kosong,
+   dan menampilkan badge kecil "MODE DEMO LOKAL".
+2. Fitur "Tambah Bot" di Ruang Guru: guru dapat menambah 1-20 pemain bot
+   (AI sederhana mengejar apel terdekat dan menghindari tabrakan) untuk uji
+   coba. Bot diberi label "BOT" dan tidak dihitung di laporan nilai.
+3. Otoritas permainan arena = client guru (Ruang Guru bertindak sebagai HOST).
+   Client siswa hanya mengirim input arah dan merender state dengan interpolasi.
+4. Semua nilai konfigurasi (kecepatan, durasi ronde, jumlah misi minimal, dll.)
+   disimpan di /config dan bisa diubah guru.
+
+=====================================================================
+BAGIAN 3 - PERAN, LOGIN, DAN KATA SANDI
+=====================================================================
+3.1 Halaman Login
+- Tombol besar "Masuk dengan Google". Simpan uid, nama, foto, email ke
+  /players/{uid}. Nama yang tampil di game: nama depan saja (opsi guru:
+  tampilkan nama lengkap).
+- Setelah login: pilihan "Saya Siswa" atau "Saya Guru".
+
+3.2 Kata sandi guru (DUA TAHAP)
+- Tahap 1 - WEB GURU: sandi  mausan950
+- Tahap 2 - RUANG GURU (kontrol permainan): sandi  mausan9502
+- Jangan menulis sandi sebagai teks polos di kode. Simpan hash SHA-256
+  (crypto.subtle.digest) di konfigurasi dan bandingkan hash input.
+  Sediakan skrip kecil/penjelasan di README cara mengganti sandi dengan
+  menghitung hash baru.
+- Batasi percobaan: setelah 5 kali salah, kunci 60 detik.
+- Tambahan keamanan: hanya akun dengan email di daftar /config/teachers
+  (diisi guru pertama saat setup) yang boleh menulis ke node kontrol sesi
+  (lihat BAGIAN 15).
+
+=====================================================================
+BAGIAN 4 - STATE MACHINE SESI (SATU SUMBER KEBENARAN)
+=====================================================================
+/session/status bernilai salah satu:
+  "idle"        : kota terbuka, Gedung Ular Nokia belum menerima peserta
+  "lobby_open"  : Gedung dibuka, siswa boleh masuk lobby
+  "lobby_lock"  : lobby dikunci (tidak ada yang bisa masuk lagi)
+  "countdown"   : hitung mundur 5-4-3-2-1 sebelum ronde 1
+  "round"       : ronde berjalan
+  "round_end"   : jeda hasil ronde (5 detik) lalu ronde berikutnya
+  "finished"    : juara diumumkan, layar hasil sesi
+Perpindahan status hanya oleh Ruang Guru (host). Semua klien siswa mendengarkan
+/session/status dan berpindah layar otomatis.
+
+=====================================================================
+BAGIAN 5 - MODE 1: KOTA PETUALANGAN 3D (DETAIL)
+=====================================================================
+5.1 Dunia
+- Kota voxel bergaya Minecraft ukuran sekitar 6x6 blok kota, jalan batu,
+  trotoar, pohon, bunga, kolam, awan kotak, siang-sore. Peta kecil (minimap)
+  di pojok HUD. Batas dunia dengan pagar/air.
+- Zona (bangunan) yang WAJIB ada (nama bangunan berbahasa Indonesia, papan
+  nama besar dan marker panah melayang di atas pintu):
+    1. Balai Informasi        -> Tujuan Pembelajaran + Peta Konsep (Misi 1)
+    2. Pasar Nutrisi          -> Misi 2 (enam kelompok nutrien)
+    3. Warung Sarapan         -> Misi 3 (kalori makanan)
+    4. Dapur Isi Piringku     -> Misi 4 (menyusun piring)
+    5. Minimarket Label Gizi  -> Misi 5 (membaca informasi nilai gizi)
+    6. Museum Tubuh Manusia   -> Misi 6 (tur organ pencernaan)
+    7. Puskesmas Kota         -> Misi 7 (gangguan pencernaan)
+    8. Lab Rakit Pencernaan   -> Misi 8 (menyusun organ dan enzim)
+    9. GEDUNG ULAR NOKIA      -> pintu menuju arena kompetitif (bangunan
+       paling besar dan mencolok: fasad berbentuk layar ponsel jadul berwarna
+       hijau pixel dengan cacing raksasa melingkar di atapnya, lampu neon
+       berkedip. Jangan memakai logo/merek Nokia asli; cukup bergaya "ponsel
+       layar hijau jadul" generik dan tulisan "GEDUNG ULAR").
+
+5.2 Kontrol
+- HP: joystick virtual kiri (jalan), geser layar kanan untuk memutar kamera,
+  tombol besar "Masuk/Bicara" (interaksi) dan "Lari". Laptop: WASD/panah,
+  mouse drag kamera, tombol E untuk interaksi, Shift untuk lari.
+- Kamera orang ketiga di belakang karakter, tidak menembus dinding.
+- Kota boleh dimainkan portrait ataupun landscape. Overlay "putar layar"
+  baru WAJIB muncul ketika siswa masuk Gedung Ular Nokia (BAGIAN 6).
+
+5.3 Avatar dan multiplayer di kota
+- Avatar blok bergaya Minecraft (kepala, badan, tangan, kaki berayun saat jalan).
+  Siswa memilih skin sederhana (pilihan warna baju/rambut/topi dari preset).
+- Presence realtime: /city/presence/{uid} = {x, z, rotY, anim, name, skin},
+  update 5-8 kali per detik, interpolasi di klien, hapus otomatis saat
+  terputus (onDisconnect). Tampilkan nama di atas kepala (billboard).
+- KEAMANAN ANAK: TIDAK ADA chat bebas. Hanya emote/stiker preset
+  (salam, jempol, semangat, bingung, tertawa) dengan jeda 2 detik.
+- Maksimal 40 avatar dirender; yang jauh disederhanakan (LOD).
+
+5.4 NPC
+- NPC "Pemandu Kota" (maskot cacing lucu buatan sendiri) di Balai Informasi
+  dan NPC penjaga di tiap bangunan. NPC bicara lewat kotak dialog bergaya
+  Minecraft dengan efek mengetik. Dialog singkat dan memandu misi berikutnya.
+
+5.5 Sistem Misi, XP, dan "Paspor Belajar"
+- Setiap misi selesai memberi Stempel di Paspor Belajar (tombol Paspor di HUD)
+  dan XP. Skor misi disimpan di /players/{uid}/progress/{misiId}
+  = {done, score, attempts, finishedAt}. Misi boleh diulang untuk memperbaiki skor.
+- Gelar kosmetik berdasarkan XP: "Cacing Kecil", "Pemburu Apel", "Ahli Gizi
+  Junior", "Profesor Usus" (hanya hiasan).
+- SYARAT MASUK GEDUNG ULAR NOKIA: minimal N misi selesai. Nilai awal N = 3,
+  guru bisa ubah 0-8 di Web Guru. Pintu gedung menampilkan "Selesaikan X misi
+  lagi" jika belum memenuhi. Status gedung juga bergantung /session/status:
+  jika "idle" pintu tertutup dengan tulisan "Gedung belum dibuka guru".
+
+5.6 DETAIL MISI (semua materi dari BAGIAN 13, soal dari BAGIAN 14)
+ MISI 1 - Balai Informasi
+   Tampilkan Tujuan Pembelajaran dan Peta Konsep (Nutrisi -> Sistem Pencernaan
+   -> Gangguan). Syarat selesai: baca semua kartu (geser) lalu jawab 2 soal
+   mudah acak. Wajib dibuka pertama kali siswa memasuki kota (boleh dilewati
+   setelah sekali).
+ MISI 2 - Pasar Nutrisi (Bab A.3)
+   10 bahan makanan muncul di meja; siswa menyeret/mengetuk ke 6 keranjang:
+   Karbohidrat, Protein, Lemak, Vitamin, Mineral, Air. Daftar bahan contoh
+   (acak 10 dari daftar ini): nasi, ubi, roti, jagung, singkong, sagu
+   (karbohidrat); ikan gurame, telur rebus, tempe, daging ayam, kacang tanah
+   (protein); alpukat, minyak zaitun, santan (lemak); jeruk, tomat, sayuran
+   hijau (vitamin); susu, hati/sayuran hijau tua (mineral: kalsium/zat besi);
+   air putih (air). Satu bahan boleh punya nutrien dominan saja (pakai yang
+   dominan menurut buku). Waktu 60 detik, lulus jika benar >= 70%.
+ MISI 3 - Warung Sarapan (kalori)
+   Siswa memilih bahan dan mengatur gram dengan slider; kalori dihitung dari
+   data per 100 g (BAGIAN 13 poin A1). Target diberikan NPC, misalnya
+   "kumpulkan 500 kal (toleransi 10%)". Kenalkan satuan kal/kkal dan bahwa
+   remaja butuh sekitar 2.000-2.500 kal per hari.
+ MISI 4 - Dapur Isi Piringku
+   Susun piring: sayur dan buah menempati separuh piring, sayur lebih banyak
+   dari buah; makanan pokok dan lauk separuh piring lainnya, makanan pokok
+   lebih banyak dari lauk; susu dan olahannya porsi kecil di gelas.
+   Penilaian otomatis dari proporsi.
+ MISI 5 - Minimarket Label Gizi
+   Tampilkan dua label "Informasi Nilai Gizi" fiktif (buat sendiri, format
+   seperti kemasan: takaran saji, energi total, lemak total, lemak jenuh,
+   protein, karbohidrat, gula, natrium, %AKG). Siswa menjawab: mana lebih sehat
+   dan mengapa (pilihan ganda berbasis %AKG natrium, lemak jenuh, gula).
+   Minimal 3 pasang label berbeda. Jelaskan arti takaran saji, energi total,
+   dan %AKG.
+ MISI 6 - Museum Tubuh Manusia (tur organ)
+   Siswa berjalan melewati saluran pencernaan raksasa berbentuk voxel yang
+   dapat dimasuki, dengan 7 stasiun berurutan: Mulut, Esofagus, Lambung,
+   Hati-Empedu-Pankreas, Usus Halus, Usus Besar, Rektum-Anus. Tiap stasiun
+   menampilkan kartu materi (BAGIAN 13 B2) dan 1 pertanyaan mikro. Siswa
+   mengumpulkan "Kartu Organ" (koleksi).
+ MISI 7 - Puskesmas Kota (gangguan pencernaan)
+   Lima pasien NPC datang bergantian dengan gejala; siswa mencocokkan gejala
+   -> nama gangguan (GERD, borok lambung, penyakit celiac, intoleransi laktosa,
+   sembelit) -> satu cara pencegahan/penanganan sederhana sesuai BAGIAN 13 B3.
+ MISI 8 - Lab Rakit Pencernaan
+   Puzzle seret-letakkan: (a) susun urutan jalur makanan dari mulut sampai anus;
+   (b) cocokkan enzim/zat dengan organ dan fungsinya (amilase, pepsin, HCl,
+   empedu, lipase, protease). Skor dari ketepatan dan waktu.
+
+=====================================================================
+BAGIAN 6 - GEDUNG ULAR NOKIA DAN LOBBY
+=====================================================================
+6.1 Saat siswa menekan "Masuk Gedung" di pintu (syarat BAGIAN 5.5 terpenuhi dan
+    status = lobby_open):
+  a) Layar fade ke interior gedung.
+  b) Overlay WAJIB "Miringkan HP kamu (mode landscape)" jika portrait:
+     animasi ikon HP berputar. Coba screen.orientation.lock('landscape') dan
+     fullscreen bila didukung; jika gagal tetap tampilkan overlay.
+     Tombol "Saya Siap" baru aktif jika landscape terdeteksi.
+  c) Setelah menekan "Saya Siap", siswa tercatat di /lobby/{uid} =
+     {name, photo, ready:true, joinedAt}; hapus otomatis saat terputus.
+
+6.2 Interior lobby (ruang tunggu 3D)
+- Aula besar bertema arcade/ponsel jadul, lantai kotak hijau pixel, layar besar
+  di dinding yang menampilkan: daftar pemain siap (foto kecil + nama), jumlah
+  "X pemain siap", dan teks "Menunggu guru memulai permainan...".
+- Avatar tiap siswa tampak berdiri/berjalan kecil di aula (multiplayer), boleh
+  memakai emote. Ada cacing mini dekoratif yang berkeliaran di layar.
+- Tombol "Keluar Gedung" untuk kembali ke kota (siswa dihapus dari lobby).
+- Panel kecil "Ingat kembali" menampilkan 1 fakta materi acak tiap 10 detik.
+
+6.3 Guru masuk dan memulai
+- Ruang Guru melihat daftar siswa di lobby secara realtime. Tombol
+  "MULAI GAME BERSAMA" aktif jika >= 3 pemain siap (bot dihitung bila guru
+  menambahnya). Saat ditekan: status -> countdown (5 detik) -> round 1.
+- Siswa yang masuk lobby setelah dikunci (lobby_lock) menunggu sesi berikutnya.
+
+=====================================================================
+BAGIAN 7 - MODE 2: ATURAN ARENA KOMPETITIF (INTI GAME)
+=====================================================================
+7.1 Arena dan gerak
+- Grid persegi: ukuran dinamis = 24x24 untuk <=10 pemain, 32x32 untuk 11-20,
+  40x40 untuk 21-30. Dibangun dari balok bergaya Minecraft (lantai rumput
+  berpetak, tepi balok batu/pagar kayu, hiasan pohon di luar arena).
+- Cacing bergerak maju otomatis per sel (gaya Snake klasik). Pemain hanya
+  mengubah arah; tidak boleh berbalik 180 derajat langsung. Kecepatan awal
+  7 sel/detik (bisa diatur guru 4-12).
+- Kontrol: HP -> D-pad/joystick besar di kanan layar + swipe; laptop ->
+  panah/WASD. Tombol tidak boleh menutupi arena.
+- Setiap cacing berwarna unik, nama melayang di atas kepala. Cacing memiliki
+  mata pixel di kepala.
+- Spawn pemain tersebar rata di tepi dalam arena, menghadap ke tengah, panjang
+  awal 3 segmen. Perlindungan spawn 2 detik (tidak bisa tabrakan).
+
+7.2 JUMLAH APEL (WAJIB TEPAT)
+- Jika ada N pemain yang masih bersaing di awal ronde:
+      jumlah apel = N - 2        (untuk N >= 3)
+      jumlah apel = 1            (untuk N = 2, ronde final)
+  Contoh: 10 pemain -> 8 apel; 8 -> 6; 6 -> 4; 4 -> 2; 2 -> final 1 apel.
+- Semua apel muncul bersamaan pada posisi acak yang tersebar merata, tidak
+  bertumpuk dan tidak di atas cacing. Di bawah setiap apel melayang LABEL
+  istilah materi (lihat BAGIAN 11).
+
+7.3 Cara "Lolos" dan "Gugur" per ronde
+- Saat kepala cacing menyentuh apel, apel itu DIKLAIM pemain tersebut.
+  * Jika Kuis Cepat NONAKTIF: pemain langsung berstatus LOLOS. Cacingnya
+    menghilang dengan efek partikel dan pemain menunggu (layar "LOLOS!")
+    sambil menonton ronde.
+  * Jika Kuis Cepat AKTIF (default): muncul 1 soal dari bank (BAGIAN 14, tag
+    sesuai label apel) dengan timer 6 detik. Selama kuis, cacing pemain
+    membeku, transparan, dan TIDAK bisa bertabrakan.
+      - Jawaban BENAR: LOLOS (+poin).
+      - Jawaban SALAH / waktu habis: apel "terlepas" dan muncul lagi di
+        posisi acak setelah 2 detik; cacing pemain memendek 1 segmen
+        (minimal 3) dan ia lanjut bersaing.
+- Ronde berakhir jika (a) semua apel sudah dikuasai pemain LOLOS, atau
+  (b) waktu ronde habis (default 45 detik, atur guru 20-90).
+- Semua pemain yang TIDAK LOLOS pada akhir ronde -> GUGUR.
+- Pemain juga langsung GUGUR bila kepalanya menabrak: dinding, tubuhnya
+  sendiri, atau tubuh cacing lain. Tabrakan kepala lawan kepala: keduanya gugur.
+- Kasus khusus: jika semua pemain gugur / tidak ada yang lolos, ulangi ronde
+  sekali dengan pemain yang sama; jika terulang, juara = pemain dengan poin
+  tertinggi di sesi.
+
+7.4 Ronde bertingkat dan juara
+- Pemain LOLOS masuk ronde berikutnya. Arena di-reset, panjang cacing kembali
+  3, apel baru dihitung lagi dengan rumus 7.2. Sebelum tiap ronde: hitung mundur
+  3-2-1 bergaya Minecraft di tengah layar + nama ronde ("Ronde 3 - 6 pemain,
+  4 apel").
+- Ronde berakhir di FINAL (2 pemain, 1 apel). Pemain yang lolos di final =
+  JUARA. Tampilkan podium 3D (juara 1, 2, dan finalis) dengan konfeti kubus.
+- Peringkat: urutan gugur (yang bertahan lebih lama = peringkat lebih tinggi).
+
+7.5 Setelah gugur
+- Layar "Kamu Gugur di Ronde X". Tampilkan: peringkat, jumlah apel dimakan,
+  jawaban kuis benar/salah, dan "Fakta Cepat" (BAGIAN 13) tentang istilah apel
+  yang terlewat.
+- Pilihan: "Tonton Pertandingan" (mode penonton, kamera otomatis ke pemain yang
+  tersisa atau kamera bebas) atau "Kembali ke Kota" (misi tetap bisa
+  dikerjakan sambil menunggu). Siswa gugur menunggu sesi berikutnya.
+
+7.6 Sinkronisasi (host)
+- Host (Ruang Guru) menjalankan simulasi tick tetap 10 Hz (arah dibaca dari
+  /rooms/current/inputs/{uid}). Tulis state ringkas ke database: untuk tiap
+  cacing simpan kepala, arah, panjang, dan daftar segmen dalam string
+  terkompresi; apel; status ronde; sisa waktu. Klien siswa interpolasi antar
+  tick agar gerak halus 60 FPS.
+- Input siswa dikirim hanya saat arah berubah (hemat bandwidth) dan divalidasi
+  host (abaikan arah tidak valid / berbalik 180 derajat).
+- Jika host terputus: tampilkan "Guru terputus, menunggu tersambung kembali..."
+  dan jeda permainan; lanjutkan saat host kembali.
+
+=====================================================================
+BAGIAN 8 - WEB GURU DAN RUANG GURU
+=====================================================================
+8.1 WEB GURU (sandi tahap 1)
+  a) Dashboard: jumlah siswa online di kota, jumlah di lobby, ringkasan
+     kemajuan misi tiap siswa (tabel: nama, misi selesai, XP, skor terbaik).
+  b) Edit Tujuan Pembelajaran dan kartu materi (default dari BAGIAN 13,
+     tersimpan di /config/materi).
+  c) Pengaturan sesi: syarat minimal misi untuk masuk Gedung (0-8),
+     kecepatan cacing, durasi ronde, ukuran arena otomatis/manual, Kuis Cepat
+     aktif/nonaktif, durasi kuis, tingkat kesulitan soal (mudah/campuran/sulit),
+     tampilkan nama lengkap atau nama depan.
+  d) Kelola bank soal: tambah/ubah/hapus soal (form: pertanyaan, 4 opsi,
+     jawaban, penjelasan, tag, tingkat), impor/ekspor JSON.
+  e) Tombol "Buka Gedung Ular Nokia" (status idle -> lobby_open).
+  f) Tombol "Masuk Ruang Guru" (minta sandi tahap 2).
+
+8.2 RUANG GURU (sandi tahap 2)
+  a) Daftar pemain di lobby realtime (foto, nama, status), tombol "Keluarkan".
+  b) Tombol "Tambah Bot" (1-20) dan "Hapus Bot".
+  c) Tombol besar "MULAI GAME BERSAMA" (min 3 pemain), tombol "Kunci Lobby".
+  d) Saat bermain: Jeda/Lanjut, Lewati ronde, Akhiri sesi, ubah kecepatan.
+  e) TAMPILAN PROYEKTOR (tombol "Mode Layar Kelas"): kamera atas penuh seluruh
+     arena, papan skor besar, daftar pemain hidup/gugur/lolos, timer ronde,
+     dan label apel terbaca dari jauh. Font besar dan kontras tinggi.
+  f) Setelah selesai: "Sesi Baru" (semua kembali ke kota/lobby, status idle),
+     "Unduh Hasil (CSV)" berisi: nama, email, misi selesai, XP, ronde terakhir,
+     peringkat, apel dimakan, kuis benar, kuis salah, persentase benar.
+  g) Peringatan jelas jika pemain kurang dari 3.
+
+=====================================================================
+BAGIAN 9 - KUIS CEPAT DAN PENILAIAN
+=====================================================================
+- Soal diambil dari bank (BAGIAN 14) berdasarkan tag yang sama dengan label
+  apel; jangan mengulang soal yang sama pada satu sesi untuk pemain yang sama
+  sebelum bank habis.
+- Tampilan: kartu kuis di tengah layar, 4 tombol besar, bar waktu, umpan balik
+  benar/salah + penjelasan satu kalimat (2 detik) lalu kembali ke game.
+- Catat per siswa: kuis benar/salah per tag. Di Web Guru tampilkan "Topik yang
+  paling sering salah" (diagnostik) agar guru tahu materi yang perlu diulang.
+
+=====================================================================
+BAGIAN 10 - TAMPILAN, GRAFIK, DAN PERFORMA (MINECRAFT MCPE, TAJAM)
+=====================================================================
+- Dunia voxel penuh: semua objek dari kubus. Pakai InstancedMesh untuk lantai,
+  dinding, pohon, jalan agar ringan.
+- Tekstur 16x16 prosedural via canvas (rumput, tanah, batu, kayu, daun,
+  bata, kaca, lantai arcade) dengan THREE.NearestFilter dan
+  magFilter/minFilter nearest, mipmaps nonaktif, supaya pixel TAJAM.
+  Dilarang memakai aset/tekstur resmi Minecraft atau merek berhak cipta;
+  buat gaya terinspirasi sendiri.
+- Cahaya: DirectionalLight + shadow map lembut, ambient hangat, fog tipis,
+  langit gradasi biru, matahari kotak, awan kotak bergerak. Gunakan
+  tone mapping sederhana agar warna kaya namun nyaman di mata.
+- Apel: voxel merah, tangkai cokelat, daun hijau, berputar pelan dan melayang
+  naik-turun, glow lembut, label teks melayang (billboard, font pixel).
+- Cacing: segmen kubus dengan gradasi warna dari kepala ke ekor, mata pixel,
+  sedikit animasi menggeliat saat belok.
+- Efek: partikel kubus saat apel dimakan, efek pecah blok saat gugur, getar
+  kamera ringan, konfeti kubus di podium, animasi hitung mundur.
+- Kamera arena (siswa): orang ketiga di belakang-atas kepala cacing dengan
+  tombol ganti ke kamera atas penuh. Kamera guru: atas dengan orbit.
+- HUD gaya Minecraft: font pixel (Google Font "Press Start 2P" atau "VT323"),
+  panel kotak berborder bergaya inventory, ikon apel/hati, jumlah pemain
+  tersisa, jumlah apel tersisa, timer ronde, papan skor kecil.
+- PERFORMA: target 60 FPS di HP menengah. Pixel ratio maks 2, bayangan
+  hanya untuk objek dekat, LOD avatar, batasi draw call. Sediakan pengaturan
+  "Kualitas Grafik: Tinggi/Sedang/Rendah" dan otomatis turun jika FPS < 30.
+- Suara (WebAudio, tanpa file): langkah, makan apel, benar/salah, gugur, hitung
+  mundur, musik latar chiptune ringan, tombol Mute.
+- Aksesibilitas: ukuran teks dapat diperbesar, kontras tinggi, tidak ada efek
+  berkedip cepat berbahaya (batasi kedipan neon < 3 kali/detik).
+
+=====================================================================
+BAGIAN 11 - PETA LABEL APEL (BAGIAN PEMBELAJARAN DI ARENA)
+=====================================================================
+Setiap apel diberi label istilah dari daftar berikut (tag untuk memilih soal):
+  tag "nutrien"  : Karbohidrat, Protein, Lemak, Vitamin, Mineral, Air, Serat,
+                   Asam amino, Glukosa, Kalori
+  tag "mulut"    : Amilase, Pati, Air liur, Gigi
+  tag "esofagus" : Peristalsis, Epiglotis
+  tag "lambung"  : Pepsin, HCl, Asam lambung
+  tag "usus_halus": Empedu, Lipase, Protease, Vili, Pankreas
+  tag "usus_besar": Serap air, Vitamin K, Rektum
+  tag "gangguan" : GERD, Maag/Borok, Celiac, Laktase, Sembelit
+Label dipilih acak, tidak boleh ada dua apel berlabel sama dalam satu ronde
+selama masih ada label lain tersedia.
+
+=====================================================================
+BAGIAN 12 - STRUKTUR DATA (REALTIME DATABASE)
+=====================================================================
+/config                         {passwordHashes, teachers{emailKey:true},
+                                 settings{minMisi, speed, roundSeconds,
+                                 quizOn, quizSeconds, difficulty, fullName},
+                                 materi, soal}
+/players/{uid}                  {name, photo, email, role, skin, xp,
+                                 progress{misiId:{done,score,attempts,finishedAt}}}
+/city/presence/{uid}            {x, z, rotY, anim, name, skin}
+/session                        {status, round, startedAt, hostUid}
+/lobby/{uid}                    {name, photo, ready, joinedAt, isBot}
+/rooms/current/snakes/{uid}     {segs, dir, alive, state(playing|safe|quiz|out),
+                                 score, color, eaten}
+/rooms/current/apples/{id}      {x, z, label, tag, claimedBy}
+/rooms/current/inputs/{uid}     {dir, t}
+/rooms/current/meta             {arena, round, playersAlive, applesLeft,
+                                 timeLeft}
+/rooms/current/results/{uid}    {rank, roundOut, apples, quizOk, quizBad, xp}
+Catatan: kunci email di database diganti titik menjadi koma.
+
+=====================================================================
+BAGIAN 13 - MATERI PEMBELAJARAN (DATA RESMI UNTUK DISISIPKAN KE APLIKASI)
+=====================================================================
+SUMBER:
+ [S1] Kemendikbudristek (2024). Ilmu Pengetahuan Alam untuk SMP/MTs Kelas VIII
+      (Edisi Revisi), Okky Fajar Tri Maryana, dkk. Bab I "Struktur dan Fungsi
+      Tubuh Makhluk Hidup (Bagian I): Sistem Pencernaan dan Peredaran Darah",
+      subbab A "Makanan dan Nutrisi" (hlm. 3-21) dan B "Sistem Pencernaan"
+      (hlm. 22-33). Sumber: buku.kemdikbud.go.id
+ [S2] Kemendikbudristek (2021). Ilmu Pengetahuan Alam SMP Kelas VIII, Bab 2
+      "Struktur dan Fungsi Tubuh Makhluk Hidup", subbab A "Makanan dan Sistem
+      Pencernaan" (hlm. 28-53). Sumber: buku.kemdikbud.go.id
+ [S3] Buku Panduan Guru IPA SMP Kelas VIII (2021) sebagai rujukan guru.
+ Rujukan artikel yang dikutip di dalam buku: CNN Indonesia (5 April 2022) untuk
+ contoh kasus GERD; Healthline (Diana Wells, 2017) untuk Fakta Sains.
+ Tampilkan daftar sumber ini di Balai Informasi dan di layar hasil.
+
+TUJUAN PEMBELAJARAN (dirumuskan dari isi bab; guru dapat mengubah di Web Guru):
+ TP1. Menganalisis kebutuhan kalori dan jenis nutrien (karbohidrat, protein,
+      lemak, vitamin, mineral, air) beserta sumber dan fungsinya.
+ TP2. Menerapkan prinsip gizi seimbang (Isi Piringku) dan membaca tabel
+      informasi nilai gizi pada kemasan makanan.
+ TP3. Menjelaskan organ-organ sistem pencernaan manusia dan fungsinya, serta
+      proses pencernaan mekanik dan kimiawi sampai penyerapan dan pembuangan.
+ TP4. Menyebutkan enzim pencernaan, tempat kerjanya, dan zat yang dicerna.
+ TP5. Mengidentifikasi gangguan pada sistem pencernaan (GERD, borok lambung,
+      penyakit celiac, intoleransi laktosa, sembelit) serta cara pencegahannya.
+
+-- A. MAKANAN DAN NUTRISI [S1 hlm. 3-21; S2 hlm. 28-47] ----------------
+A1. Mengapa kita perlu makan; kalori
+  - Makanan berisi zat untuk tumbuh, memperbaiki sel/jaringan rusak, serta
+    sumber energi. Energi diukur dalam kalori (kal/kkal).
+  - Kebutuhan kalori dipengaruhi usia, jenis kelamin, aktivitas, berat badan,
+    kondisi kesehatan. Remaja butuh sekitar 2.000-2.500 kal per hari; remaja
+    laki-laki lebih besar daripada perempuan.
+  - Belajar membutuhkan sekitar 90 kal; berpikir/menganalisis sekitar 320 kal
+    per hari (informasi dari buku).
+  - DATA KALORI PER 100 GRAM (dari buku; pakai persis ini untuk Misi 3 dan soal):
+    Karbohidrat: nasi 130 kal (28 g karbohidrat); ubi 90 kal (20 g);
+      jagung 130 kal (19 g); singkong 159 kal (38 g); roti 265 kal (49 g);
+      sagu 332 kal (83 g) [sagu: edisi 2021].
+    Protein: ikan gurame 125 kal (17,5 g protein); daging sapi 250 kal (26,3 g);
+      tempe 193 kal (19 g); telur rebus 77 kal (6,3 g); daging ayam 167 kal
+      (25 g); kacang tanah 567 kal (25 g).
+    Lemak: minyak zaitun 884 kal; alpukat 160 kal; santan 230 kal; keju 420 kal;
+      daging sapi 250 kal; ikan lele 240 kal; gorengan rata-rata 228 kal;
+      cumi-cumi 92 kal; susu 50 kal; tempe 193 kal; udang 144 kal; tahu 78 kal.
+A2. Nutrien = zat dalam makanan yang berisi energi atau bahan mentah untuk
+    proses penting kehidupan. ENAM kategori: karbohidrat, protein, lemak,
+    vitamin, mineral, air.
+  a. Karbohidrat: sumber energi. Sekitar 50% kalori harian dari karbohidrat.
+     - Sederhana ("gula", mis. glukosa): energi instan; berlebihan -> lonjakan
+       gula darah, risiko diabetes, perut kembung, gigi berlubang.
+     - Kompleks (rantai panjang gula): pati (nasi, kentang, ubi, roti, jagung)
+       = energi tahan lama; serat = bahan dinding sel tumbuhan, mempermudah
+       kerja pencernaan, TIDAK termasuk nutrien karena tidak bisa dicerna tubuh.
+     - Nasi dipecah dalam pencernaan menjadi glukosa.
+  b. Protein: pembangun tubuh/pembentuk struktur; tumbuh dan memperbaiki sel.
+     Minimal 10-35% kalori harian (remaja 2.000 kal -> minimal sekitar 200 kal
+     dari protein). Unit penyusun: asam amino; ada sekitar 20, 11 dibuat tubuh,
+     9 tidak (asam amino esensial) harus dari makanan. Sumber: telur, daging
+     merah, ayam, kacang-kacangan, ikan. Protein nabati tidak selengkap hewani
+     sehingga variasi hewani + nabati dianjurkan.
+  c. Lemak: sumber energi (dua kali lipat karbohidrat), melindungi organ dari
+     benturan, isolator panas, menjaga kulit dan rambut, membentuk membran sel.
+     - Lemak jenuh (padat pada suhu ruang; daging, santan, olahan susu) =
+       "lemak jahat" bila berlebihan: kolesterol jahat, jantung, stroke,
+       diabetes tipe 2.
+     - Lemak tak jenuh (cair pada suhu ruang; minyak zaitun, alpukat,
+       kacang-kacangan) = "lemak baik".
+     - Lemak trans (dari makanan digoreng) = tidak sehat; jangan melebihi 2%
+       kalori harian. Total lemak sebaiknya kurang dari 30% kalori harian.
+     - Kolesterol: bagian membran sel; hati sudah memproduksi cukup; kadar
+       tinggi di darah menyumbat pembuluh -> penyakit jantung dan darah tinggi.
+  d. Vitamin: tidak mengandung energi; membantu mempercepat reaksi kimia tubuh.
+     - Larut dalam lemak (disimpan di tubuh): A, D, E, K.
+     - Larut dalam air (tidak disimpan, harus dikonsumsi tiap hari): C dan B.
+     - Contoh: A (susu, hati, sayur, buah; kulit, tulang, gigi, penglihatan);
+       B2 riboflavin (pertumbuhan normal); B3 niasin (pelepasan energi);
+       B12 (daging, ikan, telur; sistem saraf, sel darah merah);
+       C (jeruk, tomat, kentang, sayur hijau; jaringan, melawan infeksi,
+       kekebalan); D (ikan, telur, hati; dibuat di kulit dengan sinar
+       matahari; gigi dan tulang); E (minyak sayur; sel darah merah);
+       K (sayur hijau, susu, hati; dibentuk bakteri di usus; pembekuan darah
+       dan tulang).
+  e. Mineral: tidak menghasilkan energi, dibutuhkan sedikit; membantu proses
+     pencernaan dengan mengaktifkan enzim. Besi (sel darah merah mengantar
+     oksigen; hati, kacang, daging, telur, sayur hijau); kalsium (tulang dan
+     gigi; susu dan olahannya); magnesium (otot dan saraf; kacang dan biji).
+  f. Air: sekitar 70% tubuh; mengatur suhu, membuang sisa metabolisme;
+     dianjurkan sekitar 2 liter per hari.
+A3. Diet sehat dan "Isi Piringku": diet berarti makan makanan sehat, bukan
+    tidak makan. Piring dibagi: hijau = sayuran, merah = buah, ungu = protein
+    atau lauk, cokelat = makanan pokok/pati, biru (gelas) = susu dan
+    olahannya. Buah + sayur separuh piring (sayur lebih banyak dari buah);
+    makanan pokok + lauk separuh piring (pokok lebih banyak dari lauk); susu
+    porsi kecil tiap hari. Mirip "empat sehat lima sempurna".
+A4. Tabel Informasi Nilai Gizi: berisi takaran saji (berat per satu kali
+    sajian), jumlah sajian per kemasan, energi total, energi dari lemak, zat
+    gizi (lemak, lemak jenuh, kolesterol, natrium, karbohidrat, serat, gula,
+    protein, vitamin, mineral), dan persentase Angka Kecukupan Gizi (%AKG).
+    %AKG dihitung berdasarkan kebutuhan energi tertentu (misalnya 2.000 kkal)
+    sehingga kebutuhan tiap orang bisa lebih tinggi/rendah.
+A5. (Opsional, hanya Edisi 2021) Zat aditif = bahan yang sengaja ditambahkan
+    ke makanan: pemanis, pewarna, penyedap (misal MSG), pengawet, pemberi
+    aroma, pengental dan pengemulsi. Yang alami umumnya lebih aman (kunyit,
+    bunga telang, daun suji sebagai pewarna); pemakaian berlebihan zat buatan
+    dapat mengganggu kesehatan.
+
+-- B. SISTEM PENCERNAAN [S1 hlm. 22-33; S2 hlm. 47-53] -------------------
+B1. Makanan harus dicerna agar tubuh mendapat nutrisi. Panjang sistem
+    pencernaan dari mulut sampai rektum sekitar 9 meter. Organ dikelompokkan
+    berdasarkan fungsi: PENCERNAAN, PENYERAPAN, PEMBUANGAN.
+  - Pencernaan mekanik: pemecahan fisik makanan menjadi lebih halus oleh otot
+    (terjadi di mulut dan lambung).
+  - Pencernaan kimiawi: pemecahan menjadi molekul lebih kecil dengan bantuan
+    enzim (terjadi di mulut, lambung, usus halus).
+  - Penyerapan nutrisi terjadi di usus halus lalu dibawa darah ke seluruh
+    tubuh. Usus besar membuang sisa yang tidak dapat diserap.
+B2. Fungsi organ (urutan jalur makanan):
+  1. MULUT: gigi memotong/mengoyak/mengunyah; lidah mendorong makanan (mekanik).
+     Kelenjar ludah (saliva) menghasilkan enzim AMILASE yang memecah PATI
+     (karbohidrat kompleks) menjadi GLUKOSA (kimiawi).
+  2. ESOFAGUS (kerongkongan): saluran berotot penghubung mulut dan lambung.
+     EPIGLOTIS menutup tenggorokan saat menelan agar makanan tidak masuk
+     saluran napas. Lendir melicinkan; gerak PERISTALSIS (otot) mendorong
+     makanan ke lambung.
+  3. LAMBUNG: pencernaan mekanik oleh otot halus dinding lambung dan kimiawi
+     oleh cairan lambung: enzim PEPSIN mencerna protein menjadi asam amino;
+     asam klorida (HCl) membunuh kuman (juga membantu kerja pepsin).
+     Makanan tinggal sekitar dua jam atau lebih dan menjadi cairan kental.
+  4. USUS HALUS: panjang sekitar 6 m, diameter 2-3 cm; pencernaan kimiawi
+     paling lama. HATI membuat EMPEDU (disimpan di kantung empedu) yang memecah
+     lemak menjadi butiran kecil. PANKREAS (antara lambung dan awal usus halus)
+     menghasilkan AMILASE (karbohidrat -> gula), PROTEASE (protein -> asam
+     amino), LIPASE (lemak -> asam lemak). Dinding dalam berlipat-lipat
+     seperti jari bernama VILI untuk memperluas area penyerapan.
+  5. USUS BESAR: panjang sekitar 1,5 m, diameter sekitar 6,5 cm; menyerap air,
+     sisa tidak tercerna (mis. serat) dikeluarkan; bakteri baik membantu
+     pembentukan vitamin K. REKTUM memadatkan sisa menjadi tinja; dikeluarkan
+     lewat ANUS.
+B3. Gangguan pada sistem pencernaan:
+  - GERD (penyakit asam lambung): asam lambung naik ke esofagus, terasa
+    terbakar, nyeri/tekanan di dada, batuk kering, perut kembung, kadang
+    muntah dan mulut pahit; sering muncul setelah makan atau malam hari.
+  - BOROK LAMBUNG (tukak/PUD): disebabkan bakteri Helicobacter pylori dan
+    penggunaan berlebihan obat antiinflamasi nonsteroid (aspirin, ibuprofen)
+    yang merusak lapisan pelindung lambung; gejala nyeri/terbakar perut atas,
+    kembung, mual; jika dibiarkan bisa luka/sobek dan pendarahan.
+    (CATATAN KOREKSI: buku menulis nama bakteri ini keliru; nama yang benar
+    adalah Helicobacter pylori. Gunakan nama yang benar di aplikasi.)
+  - PENYAKIT CELIAC: autoimun terhadap gluten (protein pada gandum, jelai,
+    gandum hitam: roti, mi, pasta, sereal); merusak lapisan usus halus; gejala
+    kembung, diare, tidak nyaman di perut, kadang ruam kulit.
+  - INTOLERANSI LAKTOSA: kekurangan enzim LAKTASE sehingga gula susu (laktosa)
+    tidak terpecah; gejala kembung, diare, keram, gas, perut bergemuruh.
+  - SEMBELIT (konstipasi): kurang serat dan air; buang air besar < 3 kali
+    seminggu, tinja kering dan sulit; komplikasi wasir. Pencegahan: makanan
+    berserat dan cukup minum.
+B4. Fakta Sains (untuk layar tunggu dan "Fakta Cepat"):
+  - Manusia memproduksi air liur sekitar dua kaleng soda per hari.
+  - Sistem pencernaan tidak dipengaruhi gravitasi; berdiri terbalik pun makanan
+    tetap menuju lambung berkat dorongan otot.
+  - Lambung sangat elastis, mampu menampung sekitar dua kilogram makanan.
+  - Sendawa mengeluarkan udara berlebih yang tertelan saat makan terlalu cepat
+    atau minum air soda.
+  - Olahraga aerobik baik untuk menjaga kesehatan pencernaan.
+
+=====================================================================
+BAGIAN 14 - BANK SOAL (42 SOAL, SESUAI BUKU) - FORMAT BACA UNTUK AI
+=====================================================================
+Format tiap soal:
+ ID | tingkat | tag | Pertanyaan | A) .. B) .. C) .. D) .. | Kunci | Penjelasan | Ref
+Implementasikan sebagai src/data/soal.ts (array objek TypeScript) PERSIS isinya.
+Acak urutan opsi saat ditampilkan, tetapi simpan kunci sebagai teks jawaban.
+
+Q01 | mudah | nutrien | Yang BUKAN termasuk enam kategori nutrien adalah ... | A) Mineral B) Air C) Serat D) Lemak | C | Nutrien ada enam: karbohidrat, protein, lemak, vitamin, mineral, air. Serat tidak dicerna tubuh sehingga bukan nutrien, tetapi penting untuk pencernaan. | S1 hlm. 8-9
+Q02 | mudah | nutrien | Unit penyusun protein adalah ... | A) Glukosa B) Asam amino C) Asam lemak D) Vitamin | B | Protein tersusun dari asam amino. | S1 hlm. 11
+Q03 | mudah | nutrien | Jumlah asam amino esensial yang harus didapat dari makanan adalah ... | A) 3 B) 9 C) 11 D) 20 | B | Dari sekitar 20 asam amino, 11 dibuat tubuh dan 9 harus dari makanan. | S1 hlm. 11
+Q04 | mudah | nutrien | Energi yang dihasilkan lemak dibandingkan karbohidrat adalah ... | A) Setengahnya B) Sama C) Dua kali lipat D) Tidak menghasilkan energi | C | Lemak menghasilkan energi dua kali lipat karbohidrat. | S1 hlm. 11
+Q05 | mudah | nutrien | Kelompok vitamin yang larut dalam lemak adalah ... | A) A, D, E, K B) B dan C C) A, B, C, D D) C, D, E, K | A | Vitamin A, D, E, K larut dalam lemak dan disimpan di tubuh; B dan C larut dalam air. | S1 hlm. 14
+Q06 | sedang | nutrien | Vitamin yang larut dalam air sehingga harus dikonsumsi setiap hari adalah ... | A) A dan D B) D dan E C) C dan B D) E dan K | C | Vitamin larut air tidak disimpan di tubuh, contohnya vitamin C dan B. | S1 hlm. 14
+Q07 | mudah | nutrien | Vitamin D dapat dibuat sendiri oleh tubuh di kulit dengan bantuan ... | A) Air B) Sinar matahari C) Garam D) Serat | B | Vitamin D dibuat di kulit ketika terkena paparan sinar matahari. | S1 hlm. 14
+Q08 | sedang | nutrien | Mineral zat besi dibutuhkan oleh sel darah merah untuk ... | A) Membentuk tulang B) Mengantarkan oksigen ke seluruh tubuh C) Memecah lemak D) Membunuh kuman | B | Zat besi membantu sel darah merah mengantar oksigen. Kalsium untuk tulang dan gigi. | S1 hlm. 16
+Q09 | mudah | nutrien | Sekitar berapa persen tubuh manusia terdiri atas air? | A) 30% B) 50% C) 70% D) 90% | C | Sekitar 70% tubuh adalah air; dianjurkan minum sekitar 2 liter per hari. | S1 hlm. 16
+Q10 | mudah | nutrien | Kebutuhan kalori remaja kira-kira per hari adalah ... | A) 500-1.000 kal B) 1.000-1.500 kal C) 2.000-2.500 kal D) 4.000-5.000 kal | C | Siswa remaja membutuhkan sekitar 2.000-2.500 kal per hari. | S1 hlm. 6
+Q11 | sedang | nutrien | Seseorang makan 1.800 kal sehari dan 250 kal berasal dari protein. Protein dianjurkan 10-35% kalori harian. Kesimpulannya ... | A) Cukup, sekitar 13,9% B) Kurang, hanya 5% C) Berlebihan, 40% D) Tidak dapat dihitung | A | 250 : 1.800 x 100% = sekitar 13,9%, berada dalam rentang 10-35%. | S1 hlm. 33 (soal 4)
+Q12 | sedang | nutrien | Nasi mengandung 130 kal per 100 g. Berapa kalori dalam 200 g nasi? | A) 130 kal B) 195 kal C) 260 kal D) 390 kal | C | 200 g = 2 x 100 g, jadi 2 x 130 = 260 kal. | S1 hlm. 9
+Q13 | sedang | nutrien | Berdasarkan data buku, bahan dengan protein TERTINGGI per 100 g adalah ... | A) Tempe (19 g) B) Telur rebus (6,3 g) C) Daging ayam (25 g) D) Daging sapi (26,3 g) | D | Daging sapi 26,3 g, ayam 25 g, tempe 19 g, telur rebus 6,3 g. | S1 hlm. 10
+Q14 | mudah | nutrien | Lemak trans paling banyak terdapat pada ... | A) Buah segar B) Makanan yang digoreng C) Sayuran hijau D) Air putih | B | Lemak trans bersumber dari makanan yang digoreng; batasi gorengan. | S1 hlm. 12
+Q15 | sedang | nutrien | Jumlah lemak trans sebaiknya tidak melebihi ... dari kalori harian. | A) 2% B) 10% C) 30% D) 50% | A | Lemak trans maksimal 2% kalori harian; total lemak kurang dari 30%. | S1 hlm. 12
+Q16 | mudah | nutrien | Contoh karbohidrat kompleks adalah ... | A) Glukosa B) Permen C) Pati D) Karamel | C | Pati (nasi, kentang, ubi, roti, jagung) adalah karbohidrat kompleks; glukosa dan permen adalah gula sederhana. | S1 hlm. 9
+Q17 | sedang | nutrien | Konsumsi gula sederhana secara berlebihan dapat menyebabkan ... | A) Lonjakan gula darah dan risiko diabetes B) Tulang lebih kuat C) Sel darah merah bertambah D) Pencernaan lebih lancar | A | Gula sederhana berlebihan menaikkan gula darah dan risiko diabetes. | S1 hlm. 9
+Q18 | sedang | nutrien | Pada metode Isi Piringku, pernyataan yang benar adalah ... | A) Buah lebih banyak dari sayur B) Lauk lebih banyak dari makanan pokok C) Sayur dan buah separuh piring, sayur lebih banyak D) Susu menempati separuh piring | C | Sayur dan buah separuh piring (sayur lebih banyak); pokok dan lauk separuhnya (pokok lebih banyak); susu porsi kecil. | S1 hlm. 18-19
+Q19 | mudah | nutrien | Bagian label gizi yang menunjukkan berat makanan dalam satu kali penyajian adalah ... | A) Energi total B) Takaran saji C) %AKG D) Komposisi | B | Takaran saji menunjukkan berat per satu kali penyajian. | S1 hlm. 20
+Q20 | sulit | nutrien | Dua camilan memiliki energi sama. Pilihan lebih sehat ialah yang memiliki ... | A) %AKG natrium dan lemak jenuh lebih rendah B) %AKG gula lebih tinggi C) Warna lebih menarik D) Kemasan lebih besar | A | Pilih makanan dengan natrium, lemak jenuh, dan gula lebih rendah berdasarkan %AKG. | S1 hlm. 20-21
+Q21 | mudah | usus_halus | Panjang sistem pencernaan dari mulut sampai rektum sekitar ... | A) 2 meter B) 5 meter C) 9 meter D) 20 meter | C | Sekitar sembilan meter. | S1 hlm. 22
+Q22 | mudah | mulut | Tiga kelompok fungsi organ pencernaan adalah ... | A) Pencernaan, penyerapan, pembuangan B) Menelan, mengunyah, menyimpan C) Mulut, lambung, usus D) Mekanik, kimiawi, biologis | A | Organ dikelompokkan menjadi pencernaan, penyerapan, dan pembuangan. | S1 hlm. 22
+Q23 | sedang | lambung | Pencernaan secara MEKANIK terjadi di ... | A) Mulut dan lambung B) Usus halus dan usus besar C) Hati dan pankreas D) Rektum dan anus | A | Mekanik di mulut dan lambung; kimiawi di mulut, lambung, usus halus. | S1 hlm. 22-23
+Q24 | mudah | mulut | Enzim amilase dalam air liur memecah ... | A) Protein menjadi asam amino B) Pati menjadi glukosa C) Lemak menjadi asam lemak D) Serat menjadi air | B | Amilase memecah pati menjadi glukosa. | S1 hlm. 23
+Q25 | sedang | esofagus | Fungsi epiglotis saat menelan adalah ... | A) Menghasilkan enzim B) Menutup tenggorokan agar makanan tidak masuk saluran napas C) Mendorong makanan D) Menyerap air | B | Epiglotis menutup tenggorokan sehingga makanan masuk esofagus. | S1 hlm. 24
+Q26 | mudah | esofagus | Gerakan otot esofagus yang mendorong makanan ke lambung disebut ... | A) Peristalsis B) Respirasi C) Difusi D) Absorpsi | A | Gerak peristalsis mendorong makanan ke lambung. | S1 hlm. 24
+Q27 | mudah | lambung | Enzim pepsin di lambung mencerna ... | A) Karbohidrat B) Lemak C) Protein D) Serat | C | Pepsin mencerna protein menjadi asam amino. | S1 hlm. 24
+Q28 | sedang | lambung | Salah satu fungsi asam klorida (HCl) di lambung adalah ... | A) Memecah lemak B) Membunuh kuman yang masuk bersama makanan C) Menyerap air D) Membentuk empedu | B | HCl membunuh kuman dan membantu kerja pepsin. | S1 hlm. 24
+Q29 | sedang | lambung | Makanan berada di lambung sekitar ... dan berubah menjadi cairan kental. | A) 2 menit B) 20 menit C) 2 jam atau lebih D) 2 hari | C | Makanan tinggal sekitar dua jam atau lebih. | S1 hlm. 24
+Q30 | sedang | usus_halus | Empedu dibuat oleh ... dan berfungsi memecah lemak menjadi butiran kecil. | A) Lambung B) Hati C) Pankreas D) Usus besar | B | Hati membuat empedu, disimpan di kantung empedu, dikeluarkan ke usus halus. | S1 hlm. 24-25
+Q31 | sedang | usus_halus | Enzim lipase dari pankreas memecah ... | A) Lemak menjadi asam lemak B) Protein menjadi asam amino C) Pati menjadi glukosa D) Air menjadi gas | A | Pankreas menghasilkan amilase, protease, dan lipase. | S1 hlm. 25
+Q32 | mudah | usus_halus | Lipatan seperti jari di dinding usus halus yang memperluas area penyerapan disebut ... | A) Villi/vili B) Epiglotis C) Rektum D) Kantung empedu | A | Vili memperluas area penyerapan nutrisi. | S1 hlm. 25
+Q33 | mudah | usus_besar | Fungsi utama usus besar adalah ... | A) Menyerap air dan mengeluarkan sisa makanan B) Memecah protein C) Membuat empedu D) Menghasilkan air liur | A | Usus besar menyerap air; bakteri baik membantu pembentukan vitamin K. | S1 hlm. 26
+Q34 | mudah | usus_besar | Urutan jalur makanan yang benar adalah ... | A) Mulut, lambung, esofagus, usus halus, usus besar, anus B) Mulut, esofagus, lambung, usus halus, usus besar, rektum, anus C) Mulut, esofagus, usus halus, lambung, rektum, anus D) Esofagus, mulut, lambung, usus besar, usus halus, anus | B | Mulut, esofagus, lambung, usus halus, usus besar, rektum, anus. | S1 hlm. 22-26
+Q35 | sulit | mulut | Jika seseorang kekurangan enzim amilase, makanan yang pencernaannya paling terganggu adalah ... | A) Nasi B) Daging C) Minyak D) Telur | A | Amilase memecah pati; nasi kaya pati. | S1 hlm. 23
+Q36 | mudah | gangguan | Penyakit asam lambung (GERD) terjadi karena ... | A) Asam lambung naik ke esofagus B) Kekurangan laktase C) Reaksi terhadap gluten D) Kurang serat | A | Asam lambung naik ke kerongkongan sehingga terasa terbakar. | S1 hlm. 29-30
+Q37 | sedang | gangguan | Borok (tukak) lambung dapat disebabkan oleh bakteri ... dan penggunaan obat antiinflamasi berlebihan. | A) Helicobacter pylori B) E. coli di air kolam C) Amoeba D) Euglena | A | Bakteri Helicobacter pylori merusak lapisan pelindung lambung. | S1 hlm. 30
+Q38 | sedang | gangguan | Penyakit celiac dipicu oleh reaksi tubuh terhadap ... | A) Laktosa B) Gluten C) Garam D) Vitamin C | B | Gluten terdapat pada gandum, jelai, dan gandum hitam. | S1 hlm. 30
+Q39 | sedang | gangguan | Intoleransi laktosa terjadi karena kekurangan enzim ... | A) Laktase B) Pepsin C) Amilase D) Lipase | A | Laktase memecah laktosa (gula susu). | S1 hlm. 31
+Q40 | mudah | gangguan | Cara paling tepat mencegah sembelit adalah ... | A) Makan tinggi serat dan cukup minum air B) Hanya makan nasi C) Menghindari air putih D) Memperbanyak gorengan | A | Sembelit disebabkan kurang serat; komplikasinya wasir. | S1 hlm. 31
+Q41 | sulit | esofagus | Mengapa makanan tetap sampai ke lambung meski seseorang berdiri terbalik? | A) Karena gravitasi terbalik B) Karena dorongan otot (peristalsis) C) Karena enzim amilase D) Karena asam lambung | B | Sistem pencernaan tidak bergantung pada gravitasi; otot mendorong makanan. | S1 hlm. 32-33
+Q42 | sedang | nutrien | Serat bukan nutrien, tetapi tetap penting karena ... | A) Menghasilkan banyak energi B) Mempermudah kerja sistem pencernaan C) Membentuk otot D) Menggantikan vitamin | B | Serat tidak dicerna tubuh tetapi membantu kinerja pencernaan. | S1 hlm. 9
+
+=====================================================================
+BAGIAN 15 - KEAMANAN, ATURAN FIREBASE, DAN PRIVASI
+=====================================================================
+- Security Rules (tulis di README, sesuaikan):
+  * Semua node: ".read"/".write" hanya jika auth != null.
+  * /players/{uid}: tulis hanya oleh pemilik uid.
+  * /lobby/{uid}, /city/presence/{uid}, /rooms/current/inputs/{uid}: tulis hanya
+    oleh pemilik uid.
+  * /session, /rooms/current/snakes, /apples, /meta, /results dan /config
+    (selain pembacaan): tulis hanya oleh guru, yaitu bila
+    root.child('config/teachers').child(auth.token.email.replace('.', ',')).val() === true
+  * Validasi: dir hanya "U","D","L","R"; x,z angka dalam batas dunia.
+- README wajib memuat: langkah membuat project Firebase, aktifkan Authentication
+  (Google), Realtime Database, mengisi env di Vercel, menambah domain
+  xxx.vercel.app ke Authentication > Settings > Authorized domains (WAJIB agar
+  login Google bekerja), cara mengisi daftar email guru, cara mengganti sandi
+  (menghitung hash).
+- Privasi: hanya simpan data minimum (uid, nama, foto, email). Tidak ada chat
+  bebas. Tampilkan catatan privasi singkat di halaman login.
+- Satu akun Google = satu pemain (cegah login ganda di dua perangkat saat
+  bermain; sesi terbaru menggantikan yang lama).
+
+=====================================================================
+BAGIAN 16 - STRUKTUR FILE YANG HARUS DIHASILKAN
+=====================================================================
+/src
+  /components   LoginPage, RolePicker, ObjectivesBoard, RotateOverlay,
+                CityHUD, DialogBox, PassportModal, MissionRunner,
+                LobbyScreen, ArenaHUD, QuizCard, SpectatorView, ResultScreen,
+                TeacherWeb, TeacherRoom, ProjectorView, Settings
+  /world        cityScene.ts, buildings.ts, avatar.ts, npc.ts, minimap.ts,
+                museumTract.ts, lobbyScene.ts, voxelTextures.ts
+  /missions     m1Info.tsx, m2Pasar.tsx, m3Warung.tsx, m4Piring.tsx,
+                m5Label.tsx, m6Museum.tsx, m7Puskesmas.tsx, m8Lab.tsx
+  /arena        arenaScene.ts, snakeEngine.ts, appleSpawner.ts, collision.ts,
+                hostLoop.ts, botAI.ts, cameraRig.ts, interpolation.ts
+  /data         materi.ts, soal.ts, labelApel.ts, kaloriBahan.ts
+  /lib          backend.ts, firebaseBackend.ts, localDemoBackend.ts,
+                auth.ts, hash.ts, orientation.ts, audio.ts, csv.ts
+  App.tsx, main.tsx, index.css
+index.html, package.json, vite.config.ts, tailwind.config.js, tsconfig.json,
+.env.example, vercel.json (rewrite SPA ke index.html), README.md
+
+=====================================================================
+BAGIAN 17 - KASUS TEPI YANG HARUS DITANGANI
+=====================================================================
+- Siswa refresh/terputus di tengah ronde: jika masih hidup, kembali sebagai
+  pemain (cacing berhenti/mati bila terlalu lama > 10 detik); jika sudah
+  gugur, masuk mode penonton.
+- Pemain keluar saat ronde berjalan: dihitung gugur.
+- Jumlah pemain ganjil/genap: rumus apel tetap benar. Jika N = 3, apel = 1.
+- Dua pemain mengambil apel yang sama di tick sama: yang kepalanya lebih dulu
+  diproses (urut berdasarkan uid) mendapat apel; lainnya tidak.
+- Layar sempit: HUD menyesuaikan; tombol kontrol tidak menutupi arena.
+- Koneksi lambat: tampilkan indikator ping; jika ping > 400 ms sarankan
+  kualitas grafik rendah dan tampilkan peringatan.
+- Siswa belum memenuhi syarat misi tidak bisa masuk gedung (validasi juga di
+  sisi data, bukan hanya UI).
+
+=====================================================================
+BAGIAN 18 - KRITERIA PENERIMAAN (CEK SEBELUM SELESAI)
+=====================================================================
+ [ ] npm run build sukses tanpa error TypeScript; tanpa error di console.
+ [ ] Tidak ada kunci/sandi plaintext di kode; sandi diverifikasi lewat hash.
+ [ ] Mode Demo Lokal berfungsi: dua tab browser dapat saling melihat di kota,
+     masuk lobby, guru menekan MULAI, dan arena berjalan (bisa dites dengan Bot).
+ [ ] Kota 3D tampil tajam bergaya voxel, ada 9 bangunan sesuai BAGIAN 5.1.
+ [ ] Delapan misi dapat dimainkan sampai selesai dan mencatat skor/XP.
+ [ ] Syarat minimal misi untuk masuk Gedung bekerja dan dapat diubah guru.
+ [ ] Overlay putar layar muncul di portrait saat masuk Gedung; lobby realtime.
+ [ ] Aturan apel = N-2 (N=2 -> 1 apel) benar di semua ronde sampai final.
+ [ ] Alur Lolos/Gugur, kuis cepat, apel terlepas, dan tabrakan sesuai BAGIAN 7.
+ [ ] Mode penonton, mode layar kelas (proyektor), dan unduh CSV berfungsi.
+ [ ] Semua soal BAGIAN 14 dan materi BAGIAN 13 ada di aplikasi tanpa perubahan
+     makna; nama bakteri ditulis Helicobacter pylori.
+ [ ] Responsif di HP landscape; tombol kontrol nyaman; 60 FPS pada kualitas Sedang.
+ [ ] README lengkap untuk pemula (Firebase, GitHub, Vercel, domain, rules).
+ Jangan menyisakan placeholder "TODO" pada fitur inti.
+
+=====================================================================
+BAGIAN 19 - URUTAN KERJA DAN PROMPT FASE LANJUTAN
+=====================================================================
+Karena proyek besar, kerjakan dalam fase berikut. Pada respons pertama,
+selesaikan FASE 1 dan 2 secara utuh dan berjalan, lalu lanjutkan fase
+berikutnya sampai semua selesai. Jangan menghapus fitur dari fase sebelumnya.
+
+FASE 1  Fondasi: Vite+React+TS+Tailwind, backend adapter (Firebase + Demo Lokal),
+        login, pilih peran, sandi guru berhash, struktur data, README awal.
+FASE 2  Kota 3D voxel: dunia, avatar, kontrol HP/laptop, presence multiplayer,
+        emote, NPC, minimap, HUD, Paspor Belajar, Balai Informasi (Misi 1).
+FASE 3  Misi 2-8 + data materi/soal + XP + syarat masuk Gedung.
+FASE 4  Gedung Ular Nokia: overlay landscape, lobby realtime 3D, status sesi,
+        Web Guru dan Ruang Guru (kontrol, tambah bot).
+FASE 5  Arena: host loop, snake engine, apel N-2, kuis cepat, ronde bertingkat,
+        gugur/lolos, penonton, podium, layar hasil, mode proyektor, CSV.
+FASE 6  Polishing: performa, kualitas grafik, audio, aksesibilitas, edge case,
+        security rules, README final, uji akhir BAGIAN 18.
+
+PROMPT LANJUTAN (tempel bila perlu, satu per satu):
+ P-A: "Lanjutkan ke FASE 3. Buat Misi 2 sampai 8 sesuai BAGIAN 5.6 memakai data
+      BAGIAN 13 dan 14. Jangan mengubah fase sebelumnya."
+ P-B: "Lanjutkan ke FASE 4 dan 5. Implementasikan Gedung Ular Nokia, lobby,
+      Ruang Guru, dan arena dengan aturan BAGIAN 7 secara tepat."
+ P-C: "Ada bug multiplayer: [jelaskan]. Perbaiki tanpa mengubah aturan BAGIAN 7.
+      Pastikan sinkronisasi memakai tick host 10 Hz dan interpolasi di klien."
+ P-D: "Optimalkan performa untuk HP kelas menengah: kurangi draw call dengan
+      InstancedMesh, kecilkan shadow map, aktifkan LOD, tambahkan auto-turun
+      kualitas grafik saat FPS < 30."
+ P-E: "Periksa seluruh aplikasi terhadap checklist BAGIAN 18, perbaiki yang
+      belum lolos, lalu tampilkan laporan singkat apa yang diubah."
+ P-F: "Tambahkan 20 soal baru yang HANYA bersumber dari materi BAGIAN 13,
+      dengan format yang sama seperti BAGIAN 14."
+
+MULAI SEKARANG: bangun FASE 1 dan FASE 2 secara lengkap, lalu lanjutkan.
